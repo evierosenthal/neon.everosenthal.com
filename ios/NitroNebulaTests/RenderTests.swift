@@ -400,7 +400,7 @@ nonisolated final class RenderTests: XCTestCase {
         }
     }
 
-    /// Christmas level: ice creeps up a ship from the tail, a third per
+    /// Christmas level: ice creeps up a ship from the tail, one step per
     /// snowflake hit (rocket and Santa Sleigh, with and without the sprite
     /// cache), and a ship frozen solid is drawn as its ice chunks.
     @MainActor func testFrozenShipAndIceShardsRender() {
@@ -441,21 +441,29 @@ nonisolated final class RenderTests: XCTestCase {
                 let bmp = render(frame, renderer: renderer, name: "render-ice-\(frozen)-\(tag).png")
                 // The rocket freezes from the tail up; the sleigh's ice lies
                 // along the team, from the back of the sleigh to Rudolph.
+                // Each ship's block runs from `back` to `front` (ship radii
+                // along the block; Renderer.drawShipIce) and is iced from the
+                // back up to `edge`.
                 let rocket = frame.state.player, sleigh = frame.state.player2!
                 let rx = CGFloat(rocket.x), ry = CGFloat(rocket.y), R = CGFloat(rocket.radius)
-                let spots: [(String, (CGFloat, CGFloat), (CGFloat, CGFloat), (CGFloat, CGFloat))] = [
-                    ("rocket", (rx - R, ry + R * 1.15), (rx - R, ry - R * 0.45), (rx - R, ry - R * 1.45)),
-                    ("sleigh", sleighIcePoint(sleigh, across: 0.6, along: 1.6), sleighIcePoint(sleigh, across: 0.6, along: -0.1),
-                     sleighIcePoint(sleigh, across: 0.6, along: -1.9))
+                let stages = GameConstants.freezeStages
+                let blocks: [(String, Double, Double, [(String, Double)], (Double) -> (CGFloat, CGFloat))] = [
+                    ("rocket", 1.3, -1.75, [("tail", 1.15), ("middle", -0.45), ("nose", -1.45)],
+                     { along in (rx - R, ry + R * CGFloat(along)) }),
+                    ("sleigh", SleighArt.iceBack, SleighArt.iceFront, [("sleigh", 2.2), ("rear pair", -0.1), ("Rudolph", -2.6)],
+                     { along in self.sleighIcePoint(sleigh, across: 0.6, along: along) })
                 ]
-                for (name, tail, middle, nose) in spots {
-                    // beside the tail (the sleigh itself): iced from the first hit
-                    XCTAssertTrue(differs(bmp, clear, tail.0, tail.1), "\(name) tail iced at \(frozen)/3 (\(tag))")
-                    // beside the middle (the rear pair): iced from the second
-                    XCTAssertEqual(differs(bmp, clear, middle.0, middle.1), frozen >= 2, "\(name) middle at \(frozen)/3 (\(tag))")
-                    // beside the nose (Rudolph): only when frozen solid
-                    if frozen != 2 { // at 2/3 the ice's glow reaches up here
-                        XCTAssertEqual(differs(bmp, clear, nose.0, nose.1), frozen == 3, "\(name) nose at \(frozen)/3 (\(tag))")
+                for (name, back, front, spots, point) in blocks {
+                    let edge = back - (back - front) * Double(frozen) / Double(stages)
+                    for (part, along) in spots {
+                        let inside = along - edge // ship radii under the frost line
+                        let at = point(along)
+                        let label = "\(name) \(part) at \(frozen)/\(stages) (\(tag))"
+                        if inside > 0.25 {
+                            XCTAssertTrue(differs(bmp, clear, at.0, at.1), "iced: \(label)")
+                        } else if inside < -1.0 { // (nearer than that the ice's glow reaches the spot)
+                            XCTAssertFalse(differs(bmp, clear, at.0, at.1), "still clear: \(label)")
+                        }
                     }
                 }
             }

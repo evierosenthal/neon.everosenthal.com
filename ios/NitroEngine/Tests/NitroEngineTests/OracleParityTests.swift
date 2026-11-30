@@ -716,8 +716,8 @@ final class OracleParityTests: XCTestCase {
         return keys(dx: dx, dy: dy)
     }
 
-    /// "frozen solid": three snowflake hits freeze the ship part by part; the
-    /// third shatters it into ice chunks, which crumble for shatterFrames
+    /// "frozen solid": five snowflake hits freeze the ship part by part; the
+    /// fifth shatters it into ice chunks, which crumble for shatterFrames
     /// before game over. Chunk for chunk the same as game.js.
     func testXmasFrozenSolidParity() throws {
         let delegateRef = RecordingDelegateBox()
@@ -737,7 +737,7 @@ final class OracleParityTests: XCTestCase {
         })
         let delegate = try XCTUnwrap(delegateRef.delegate)
         XCTAssertEqual(delegate.questEvents, ["start:1:xmas"])
-        XCTAssertEqual(delegate.freezes, [1, 2])
+        XCTAssertEqual(delegate.freezes, [1, 2, 3, 4])
         XCTAssertEqual(delegate.shatters, 1)
         XCTAssertEqual(delegate.deaths, 0, "the crumble replaces the explosion")
         XCTAssertEqual(delegate.hits, 0)

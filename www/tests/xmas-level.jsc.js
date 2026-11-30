@@ -14,7 +14,7 @@ var ONLINE = { role: 'host', send: function () {} };
 // The level's numbers (game.js XMAS_LEVELS, FREEZE_STAGES, ICE_SHARD_COUNT,
 // SHATTER_FRAMES).
 var LEVEL_FRAMES = 2400, LEVEL_GOAL = 30;
-var FREEZE_STAGES = 3, ICE_SHARDS = 18, SHATTER_FRAMES = 150;
+var FREEZE_STAGES = 5, ICE_SHARDS = 18, SHATTER_FRAMES = 150;
 // Seeds the scripted pilots get through the blizzard on (most seeds freeze
 // them solid: it is a hard level).
 var FAIL_SEED = 8, WIN_SEED = 2, SHATTER_SEED = 8;
@@ -210,7 +210,7 @@ section('win path: magnet flame, catch ' + LEVEL_GOAL + ' presents');
 })();
 
 // ---------------------------------------------------------------------------
-section('frozen solid: three snowflake hits and the ship crumbles');
+section('frozen solid: five snowflake hits and the ship crumbles');
 
 (function () {
   __rng.seed(SHATTER_SEED);
@@ -264,10 +264,10 @@ section('frozen solid: three snowflake hits and the ship crumbles');
     if (shatterFrame >= 0) lastShardCount = d.shards.length;
     if (__events.gameOver !== null) { gameOverFrame = f; break; }
   }
-  check(freezeFrames.length === FREEZE_STAGES, 'three snowflake hits (' + freezeFrames.join(', ') + ')');
-  check(__events.freezes.join(',') === '1,2', 'onFreeze fired for parts 1 and 2 (' + __events.freezes.join(',') + ')');
+  check(freezeFrames.length === FREEZE_STAGES, 'five snowflake hits (' + freezeFrames.join(', ') + ')');
+  check(__events.freezes.join(',') === '1,2,3,4', 'onFreeze fired for parts 1 to 4 (' + __events.freezes.join(',') + ')');
   check(__events.shatters === 1, 'onShatter fired exactly once (' + __events.shatters + ')');
-  check(shatterFrame === freezeFrames[freezeFrames.length - 1], 'the third hit shatters the ship');
+  check(shatterFrame === freezeFrames[freezeFrames.length - 1], 'the fifth hit shatters the ship');
   check(__events.deaths === 0 && __events.hits === 0, 'no crash sound: onDeath / onHit never fire (' + __events.deaths + ', ' + __events.hits + ')');
   check(__events.health === 100, 'the hull itself is untouched (' + __events.health + ')');
   check(gameOverFrame === shatterFrame + SHATTER_FRAMES, 'the crumble plays for ' + SHATTER_FRAMES + ' frames before game over (' + shatterFrame + ' -> ' + gameOverFrame + ')');

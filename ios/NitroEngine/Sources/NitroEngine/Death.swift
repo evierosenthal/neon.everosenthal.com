@@ -46,7 +46,7 @@ extension GameEngine {
     /// freezeShip: a snowflake asteroid hit an unshielded ship — one more part
     /// of it freezes (drawn by Renderer.drawShipIce). The last part freezes
     /// it solid and it shatters. Randoms, in order: the ring's 14 particles,
-    /// 10 createParticle, then the "FROZEN n/3" text id — or, on the last
+    /// 10 createParticle, then the "FROZEN n/5" text id — or, on the last
     /// part, startShatterSequence's.
     func freezeShip(_ id: PilotID) {
         let stages = GameConstants.freezeStages

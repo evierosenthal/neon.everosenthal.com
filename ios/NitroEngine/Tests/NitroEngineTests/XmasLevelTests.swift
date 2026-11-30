@@ -227,7 +227,7 @@ final class XmasLevelTests: XCTestCase {
         XCTAssertEqual(delegate.hits, 0, "not a hull hit: no hit sound")
         XCTAssertEqual(engine.state?.hitCount, 0)
         XCTAssertTrue(engine.state!.asteroids.isEmpty, "the snowflake is used up")
-        XCTAssertEqual(engine.state!.floatingTexts.last?.text, "FROZEN 1/3")
+        XCTAssertEqual(engine.state!.floatingTexts.last?.text, "FROZEN 1/5")
         XCTAssertEqual(engine.state!.particles.count, 14 + 10)
         XCTAssertEqual(engine.rngCalls - before, 14 * 2 + 10 * 5 + 1, "ring, particles, text id")
         XCTAssertFalse(engine.state!.dying)
@@ -277,13 +277,13 @@ final class XmasLevelTests: XCTestCase {
         XCTAssertEqual(d3.freezes, [1])
     }
 
-    /// The third hit freezes the ship solid: it shatters into 18 ice chunks
+    /// The last (fifth) hit freezes the ship solid: it shatters into 18 ice chunks
     /// (engineDidShatter, not engineDidStartDeath), which crumble for
     /// shatterFrames before game over.
-    func testThirdHitShattersTheShip() {
+    func testLastHitShattersTheShip() {
         let (engine, delegate) = makeEngine({ $0.initialDifficulty = 0.3 }, rng: ConstantRNG(0.5))
         engine.clearField()
-        engine.state!.player.frozen = 2
+        engine.state!.player.frozen = GameConstants.freezeStages - 1
         engine.state!.score = 340
         let ship = engine.state!.player
         addSnow(engine, on: ship)
@@ -291,7 +291,7 @@ final class XmasLevelTests: XCTestCase {
         engine.updateAsteroids()
         XCTAssertEqual(engine.rngCalls - before, (14 * 2 + 10 * 5) + (18 + 12) * 2 + 18 * 9 + 1,
                        "freeze ring + particles, two shatter rings, 18 chunks, text id")
-        XCTAssertEqual(engine.state?.player.frozen, 3)
+        XCTAssertEqual(engine.state?.player.frozen, GameConstants.freezeStages)
         XCTAssertTrue(engine.state!.dying)
         XCTAssertTrue(engine.state!.shattered)
         XCTAssertTrue(engine.state!.shipsDestroyed, "the ships are ice chunks now")
@@ -311,7 +311,7 @@ final class XmasLevelTests: XCTestCase {
 
         // A second snowflake on the same frame cannot shatter it twice
         engine.freezeShip(.player1)
-        XCTAssertEqual(engine.state?.player.frozen, 3)
+        XCTAssertEqual(engine.state?.player.frozen, GameConstants.freezeStages)
         XCTAssertEqual(engine.state!.shards.count, 18)
         XCTAssertEqual(delegate.shatters, 1)
 
@@ -344,12 +344,12 @@ final class XmasLevelTests: XCTestCase {
         XCTAssertEqual(engine.debugPositions?.frozen2, 1)
         XCTAssertEqual(delegate.freezes, [1])
 
-        engine.state!.player2!.frozen = 2
+        engine.state!.player2!.frozen = GameConstants.freezeStages - 1
         addSnow(engine, on: p2)
         engine.updateAsteroids()
         XCTAssertEqual(delegate.shatters, 1)
-        XCTAssertEqual(engine.state?.player.frozen, 3)
-        XCTAssertEqual(engine.state?.player2?.frozen, 3)
+        XCTAssertEqual(engine.state?.player.frozen, GameConstants.freezeStages)
+        XCTAssertEqual(engine.state?.player2?.frozen, GameConstants.freezeStages)
         XCTAssertEqual(engine.state!.shards.count, 36)
         let p1 = engine.state!.player
         XCTAssertTrue(engine.state!.shards[..<18].allSatisfy { abs($0.x - p1.x) < 30 }, "pilot 1's chunks first")

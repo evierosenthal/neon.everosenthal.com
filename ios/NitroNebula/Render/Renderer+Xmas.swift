@@ -224,7 +224,7 @@ extension Renderer {
 
     /// Ice over a part-frozen ship, in the ship's local coordinates (drawn on
     /// top of the hull, so it tilts with it). The ship freezes from the tail
-    /// up, a third per snowflake hit: a pale translucent block with a jagged
+    /// up, one step per snowflake hit: a pale translucent block with a jagged
     /// frost line on top, icicles underneath and a few cracks. The Santa
     /// Sleigh's block is longer and lies along the team, so it creeps from
     /// the back of the sleigh to Rudolph. The shape comes from

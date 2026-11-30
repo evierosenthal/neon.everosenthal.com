@@ -40,8 +40,9 @@ public enum GameConstants {
     public static let xmasSnowSpeed = 1.3
     /// XMAS_LEVEL_WIDTH: the screen width `rain` and `burnt` are tuned for.
     public static let xmasLevelWidth = 800.0
-    /// FREEZE_STAGES: snowflake hits that freeze a ship solid.
-    public static let freezeStages = 3
+    /// FREEZE_STAGES: snowflake hits that freeze a ship solid (its "lives"
+    /// in the level).
+    public static let freezeStages = 5
     /// ICE_SHARD_COUNT: chunks a frozen ship crumbles into (3 columns x 6 rows).
     public static let iceShardCount = 18
     /// ICE_SHARD_LIFE: frames a chunk lasts once it has let go.

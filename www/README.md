@@ -240,8 +240,8 @@ with the W orb that drops in at the start. The cookie quest's music plays. The n
 `XMAS_LEVELS` / `XMAS_SNOW_SPEED` in `game.js`; the present and snowflake rates are tuned for a
 screen 800 px wide and scale with the width, so a phone and a desktop get the same crowding.
 
-**Freezing.** A snowflake does no hull damage: each hit freezes another third of the ship (ice
-creeps up from the tail, with a crunch — `sounds/ice-crack.m4a`). The third hit (`FREEZE_STAGES`)
+**Freezing.** A snowflake does no hull damage: each hit freezes another fifth of the ship (ice
+creeps up from the tail, with a crunch — `sounds/ice-crack.m4a`). The fifth hit (`FREEZE_STAGES`)
 freezes it solid: the ship turns into ice chunks that crumble away from the tail up
 (`sounds/ice-shatter.m4a`) and the run is over — in a duo both ships crumble. A shield still absorbs a hit and overthrusters
 still ram snowflakes aside. The ice melts when the level ends.

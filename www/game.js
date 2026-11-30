@@ -225,7 +225,7 @@
   ];
   var XMAS_SNOW_SPEED = 1.3;   // snowflake asteroids fall this much faster than burnt cookies
   var XMAS_LEVEL_WIDTH = 800;  // the screen width `rain` and `burnt` are tuned for
-  var FREEZE_STAGES = 3;       // snowflake hits that freeze a ship solid
+  var FREEZE_STAGES = 5;       // snowflake hits that freeze a ship solid (its "lives" in the level)
   var ICE_SHARD_COUNT = 18;    // chunks a frozen ship crumbles into (3 columns x 6 rows)
   var ICE_SHARD_LIFE = 110;    // frames a chunk lasts once it has let go
   var ICE_SHARD_GRAVITY = 0.2; // px/frame^2
@@ -3513,7 +3513,7 @@
 
     // The ice on a part-frozen ship (local ship coordinates, R = ship radius,
     // heading up): a faceted block of ice that grips the tail and climbs a
-    // third of the way to the nose with every snowflake hit, with a jagged
+    // step (1 / FREEZE_STAGES of the way) to the nose with every snowflake hit, with a jagged
     // frost line on top, icicles underneath and a few cracks. On the Santa
     // Sleigh the block lies along the team instead: it grips the back of the
     // sleigh and creeps forward to Rudolph (SLEIGH_ICE).
