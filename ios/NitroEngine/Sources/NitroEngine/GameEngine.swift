@@ -169,12 +169,14 @@ public final class GameEngine {
         }
         /// `out.quest`: level, phase, collected, timer and the boss hp (nil without a boss).
         public struct Quest: Equatable, Sendable {
+            public var kind: QuestKind
             public var level: Int
             public var phase: QuestPhase
             public var collected: Int
             public var timer: Int
             public var bossHp: Int?
-            public init(level: Int, phase: QuestPhase, collected: Int, timer: Int, bossHp: Int?) {
+            public init(kind: QuestKind = .cookie, level: Int, phase: QuestPhase, collected: Int, timer: Int, bossHp: Int?) {
+                self.kind = kind
                 self.level = level; self.phase = phase; self.collected = collected; self.timer = timer; self.bossHp = bossHp
             }
         }
@@ -214,6 +216,9 @@ public final class GameEngine {
         public var frame: Int = 0
         public var cookieSpawnFrame: Int = -1
         public var cookie: Point? = nil
+        // Christmas level telemetry
+        public var snowflakeSpawnFrame: Int = -1
+        public var snowflake: Point? = nil
         public var quest: Quest? = nil
         public var questCookies: [Point] = []
         public var boss: Boss? = nil
@@ -238,7 +243,9 @@ public final class GameEngine {
             }
             return eq(l.p1, r.p1) && eq(l.p2, r.p2)
                 && l.frame == r.frame && l.cookieSpawnFrame == r.cookieSpawnFrame
-                && l.cookie == r.cookie && l.quest == r.quest && l.questCookies == r.questCookies
+                && l.cookie == r.cookie
+                && l.snowflakeSpawnFrame == r.snowflakeSpawnFrame && l.snowflake == r.snowflake
+                && l.quest == r.quest && l.questCookies == r.questCookies
                 && l.boss == r.boss && l.suns == r.suns && l.asteroids == r.asteroids
                 && l.weapon == r.weapon && l.powerUps == r.powerUps
         }
@@ -254,8 +261,10 @@ public final class GameEngine {
         out.frame = s.frame
         out.cookieSpawnFrame = s.cookieSpawnFrame
         out.cookie = s.cookie.map { DebugPositions.Point(x: r1($0.x), y: r1($0.y)) }
+        out.snowflakeSpawnFrame = s.snowflakeSpawnFrame
+        out.snowflake = s.snowflake.map { DebugPositions.Point(x: r1($0.x), y: r1($0.y)) }
         out.quest = s.quest.map {
-            DebugPositions.Quest(level: $0.level, phase: $0.phase, collected: $0.collected, timer: $0.timer,
+            DebugPositions.Quest(kind: $0.kind, level: $0.level, phase: $0.phase, collected: $0.collected, timer: $0.timer,
                                  bossHp: $0.boss?.hp)
         }
         out.questCookies = (s.quest?.cookies ?? []).map { DebugPositions.Point(x: r1($0.x), y: r1($0.y)) }

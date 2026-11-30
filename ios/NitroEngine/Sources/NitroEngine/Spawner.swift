@@ -218,6 +218,29 @@ extension GameEngine {
                         rotation: rotation, spinSpeed: spinSpeed)
     }
 
+    // MARK: Christmas level factories (same parity contract)
+
+    /// createDriftingSnowflake. Randoms, in order (the drifting cookie's):
+    /// 1 side, 2 y (drawn and ignored with snowflakeAimAtShip), 3 wobble.
+    func createDriftingSnowflake(width: Double, height: Double) -> DriftingSnowflake {
+        let fromLeft = random() < 0.5                       // 1: side
+        var y = height * (0.2 + random() * 0.6)            // 2: y
+        if config.snowflakeAimAtShip { y = s.player.y }    // test hook (random above still consumed)
+        let wobble = random() * Double.pi * 2              // 3: wobble phase
+        return DriftingSnowflake(x: fromLeft ? -30 : width + 30, y: y,
+                                 vx: fromLeft ? 2.4 : -2.4, wobble: wobble)
+    }
+
+    /// createSnowAsteroid: a burnt cookie in everything but looks (style /
+    /// tint snow, icy debris), so the randoms are createBurntCookie's 17.
+    func createSnowAsteroid(width: Double, height: Double) -> Asteroid {
+        var a = createBurntCookie(width: width, height: height)
+        a.color = GameConstants.snowColor
+        a.style = .snow
+        a.tint = .snow
+        return a
+    }
+
     /// game.js:544-563. A crumb fired by the Giant Cookie: a small burnt
     /// cookie flying along `angle` at 3.2 px/frame. Only random: id (randomId).
     /// createQuestWeaponOrb: the quest's W orb, appearing low on the screen

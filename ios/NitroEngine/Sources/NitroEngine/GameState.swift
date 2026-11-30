@@ -39,6 +39,10 @@ public struct GameState: Hashable, Codable, Sendable {
     public var cookieSpawnFrame = -1
     /// The drifting cookie while it is on screen.
     public var cookie: DriftingCookie? = nil
+    /// Frame the Christmas snowflake appears on (-1: never; set in reset()).
+    public var snowflakeSpawnFrame = -1
+    /// The drifting snowflake while it is on screen.
+    public var snowflake: DriftingSnowflake? = nil
     /// The active quest, see startQuest() in Quest.swift.
     public var quest: QuestState? = nil
 

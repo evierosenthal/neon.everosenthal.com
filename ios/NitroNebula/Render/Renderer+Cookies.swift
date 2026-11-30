@@ -206,17 +206,23 @@ extension Renderer {
 
     // MARK: Layers
 
-    /// Drifting cookie, raining quest cookies, the boss and its suns — after
-    /// the asteroids and before the ships.
+    /// Drifting cookie and snowflake, raining quest cookies (presents in the
+    /// Christmas level), the boss and its suns — after the asteroids and
+    /// before the ships.
     func drawCookies(_ f: RenderFrame, _ ctx: CGContext) {
         if let c = f.state.cookie {
             drawCookieDisc(x: CGFloat(c.x), y: CGFloat(c.y), radius: CGFloat(c.radius), rotation: CGFloat(c.rotation),
                            id: c.id, tick: f.tickCount, ctx)
         }
+        if let s = f.state.snowflake { drawDriftingSnowflake(s, frame: f.state.frame, ctx) }
         guard let q = f.state.quest else { return }
         for c in q.cookies {
-            drawCookieDisc(x: CGFloat(c.x), y: CGFloat(c.y), radius: CGFloat(c.radius), rotation: CGFloat(c.rotation),
-                           id: c.id, tick: f.tickCount, ctx)
+            if q.kind == .xmas {
+                drawPresent(c, tick: f.tickCount, ctx)
+            } else {
+                drawCookieDisc(x: CGFloat(c.x), y: CGFloat(c.y), radius: CGFloat(c.radius), rotation: CGFloat(c.rotation),
+                               id: c.id, tick: f.tickCount, ctx)
+            }
         }
         if let b = q.boss { drawQuestBoss(b, tick: f.tickCount, ctx) }
         for sun in q.suns { drawQuestSun(sun, simMs: f.simMs, ctx) }
@@ -234,20 +240,32 @@ extension Renderer {
     /// safe area like the effect chips are.
     func drawQuestOverlay(_ f: RenderFrame, _ ctx: CGContext, size: CGSize, safeInsets: UIEdgeInsets) {
         guard let q = f.state.quest else { return }
-        let def = GameConstants.questLevels[q.level - 1]
+        let levels = GameConstants.levels(for: q.kind)
+        let def = levels[max(0, min(levels.count - 1, q.level - 1))]
+        let xmas = q.kind == .xmas
+        // The cookie quest is gold; the Christmas level is icy white and blue.
+        let titleColor = xmas ? Renderer.snowWhite : Renderer.cookieGold
+        let textColor = xmas ? Renderer.snowColor : Renderer.cookieCream
+        let glowColor = xmas ? Renderer.snowGlow : Renderer.cookieGold
         let cx = size.width / 2
         ctx.saveGState()
 
-        let progress: String
-        if q.level == 3 {
-            let dealt = q.boss.map { $0.maxHp - $0.hp } ?? GameConstants.questBossHP
-            progress = "GIANT COOKIE \(dealt)/\(q.boss?.maxHp ?? GameConstants.questBossHP)"
+        let status: String
+        if xmas {
+            status = "CHRISTMAS LEVEL · \(def.name) · \(q.collected)/\(q.goal) PRESENTS"
         } else {
-            progress = "\(q.collected)/\(q.goal) COOKIES"
+            let progress: String
+            if q.level == 3 {
+                let dealt = q.boss.map { $0.maxHp - $0.hp } ?? GameConstants.questBossHP
+                progress = "GIANT COOKIE \(dealt)/\(q.boss?.maxHp ?? GameConstants.questBossHP)"
+            } else {
+                progress = "\(q.collected)/\(q.goal) COOKIES"
+            }
+            status = "SECRET LEVEL \(q.level)/3 · \(def.name) · \(progress)"
         }
-        ctx.canvasShadow(blur: 10, color: Renderer.cookieGold)
-        ctx.fillText("SECRET LEVEL \(q.level)/3 · \(def.name) · \(progress) · \(Renderer.formatClock(frames: def.duration - q.timer))",
-                     x: cx, y: 120 + safeInsets.top, font: Fonts.mono(12), color: Renderer.cookieCream,
+        ctx.canvasShadow(blur: 10, color: glowColor)
+        ctx.fillText("\(status) · \(Renderer.formatClock(frames: def.duration - q.timer))",
+                     x: cx, y: 120 + safeInsets.top, font: Fonts.mono(12), color: textColor,
                      align: .center, baseline: .middle)
 
         var title: String? = nil
@@ -255,7 +273,7 @@ extension Renderer {
         var total = 0
         switch q.phase {
         case .intro:
-            title = "SECRET LEVEL \(q.level)"
+            title = xmas ? "CHRISTMAS LEVEL" : "SECRET LEVEL \(q.level)"
             sub = "\(def.name) · \(def.hint)"
             total = 120
         case .won:
@@ -266,8 +284,8 @@ extension Renderer {
             sub = "BACK TO THE NEBULA"
             total = 120
         case .complete:
-            title = "COOKIE QUEST COMPLETE!"
-            sub = "+1000 COINS · 3 SECRET SKINS UNLOCKED"
+            title = xmas ? "MERRY CHRISTMAS!" : "COOKIE QUEST COMPLETE!"
+            sub = xmas ? "+500 COINS · SANTA SLEIGH UNLOCKED" : "+1000 COINS · 3 SECRET SKINS UNLOCKED"
             total = 180
         case .play:
             break
@@ -277,13 +295,13 @@ extension Renderer {
             let t = CGFloat(total), pt = CGFloat(q.phaseTimer)
             let alpha = max(0, min(1, min((t - pt) / 15, pt / 20)))
             ctx.setCanvasAlpha(alpha)
-            ctx.canvasShadow(blur: 24, color: Renderer.cookieGold)
+            ctx.canvasShadow(blur: 24, color: glowColor)
             ctx.fillText(title, x: cx, y: size.height / 2 - 30, font: Fonts.sans(34, weight: .black),
-                         color: Renderer.cookieGold, align: .center, baseline: .middle)
+                         color: titleColor, align: .center, baseline: .middle)
             if let sub {
-                ctx.canvasShadow(blur: 10, color: Renderer.cookieGold)
+                ctx.canvasShadow(blur: 10, color: glowColor)
                 ctx.fillText(sub, x: cx, y: size.height / 2 + 10, font: Fonts.mono(14, bold: true),
-                             color: Renderer.cookieCream, align: .center, baseline: .middle)
+                             color: textColor, align: .center, baseline: .middle)
             }
         }
         ctx.restoreGState()

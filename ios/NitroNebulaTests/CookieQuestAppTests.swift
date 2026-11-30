@@ -19,7 +19,7 @@ nonisolated final class CookieQuestAppTests: XCTestCase {
         let golden = Catalog.items(for: .skins).first { $0.id == "goldencookie" }!
         XCTAssertTrue(app.isSecretLocked(golden))
 
-        app.engineDidCompleteQuest(app.engine)
+        app.engine(app.engine, didCompleteQuest: .cookie)
         XCTAssertEqual(app.coins, 120, "the payout waits for flushTick")
         app.flushTick()
 
@@ -76,29 +76,29 @@ nonisolated final class CookieQuestAppTests: XCTestCase {
         let (app, _, _) = AppStateFixtures.makeApp(suite: suite)
         XCTAssertTrue(app.audio.questMusic.isLoaded, "cookie-quest-music.m4a is bundled")
         XCTAssertFalse(app.audio.questMusicActive)
-        app.engine(app.engine, questEvent: .start, level: 1)
+        app.engine(app.engine, questEvent: .start, level: 1, kind: .cookie)
         XCTAssertTrue(app.audio.questMusicActive)
-        app.engine(app.engine, questEvent: .levelWon, level: 1)
+        app.engine(app.engine, questEvent: .levelWon, level: 1, kind: .cookie)
         XCTAssertTrue(app.audio.questMusicActive, "level banners keep the quest loop")
-        app.engine(app.engine, questEvent: .failed, level: 2)
+        app.engine(app.engine, questEvent: .failed, level: 2, kind: .cookie)
         XCTAssertFalse(app.audio.questMusicActive)
 
-        app.engine(app.engine, questEvent: .start, level: 1)
+        app.engine(app.engine, questEvent: .start, level: 1, kind: .cookie)
         app.handleQuestComplete()
         XCTAssertFalse(app.audio.questMusicActive, "completion hands back to the mission loop")
 
-        app.engine(app.engine, questEvent: .start, level: 1)
+        app.engine(app.engine, questEvent: .start, level: 1, kind: .cookie)
         app.startGame(difficulty: 1.3, mode: .single)
         XCTAssertFalse(app.audio.questMusicActive, "a new mission always starts on the mission loop")
     }
 
     @MainActor func testQuestEventsToastAndClearOffMission() {
         let (app, _, _) = AppStateFixtures.makeApp(suite: suite)
-        app.engine(app.engine, questEvent: .start, level: 1)
+        app.engine(app.engine, questEvent: .start, level: 1, kind: .cookie)
         XCTAssertEqual(app.questToast, "SECRET LEVEL FOUND · THE COOKIE QUEST BEGINS")
-        app.engine(app.engine, questEvent: .levelWon, level: 1)
+        app.engine(app.engine, questEvent: .levelWon, level: 1, kind: .cookie)
         XCTAssertEqual(app.questToast, "SECRET LEVEL FOUND · THE COOKIE QUEST BEGINS", "a cleared level is the canvas banner's job")
-        app.engine(app.engine, questEvent: .failed, level: 2)
+        app.engine(app.engine, questEvent: .failed, level: 2, kind: .cookie)
         XCTAssertEqual(app.questToast, "COOKIE QUEST OVER · BACK TO THE NEBULA")
         app.phase = .start
         app.sync()

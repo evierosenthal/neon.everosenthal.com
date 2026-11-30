@@ -148,16 +148,18 @@ public struct FloatingText: Hashable, Codable, Sendable {
 
 /// `burnt` is the cookie quest's charred cookie / crumb (game.js
 /// createBurntCookie / createCrumb): a regular asteroid for every rule except
-/// the off-screen +10, drawn by drawBurntCookie.
+/// the off-screen +10, drawn by drawBurntCookie. `snow` is the Christmas
+/// level's snowflake asteroid (createSnowAsteroid): the same rules as burnt,
+/// drawn by drawSnowAsteroid.
 public enum AsteroidStyle: String, Codable, Sendable, CaseIterable {
-    case rocky, faceted, blobby, burnt
+    case rocky, faceted, blobby, burnt, snow
 }
 
 /// Palette key (game.js:18-121). rocky = gray, faceted = blue, blobby = darkblue;
 /// purple and pink exist in the palette table but are never spawned; burnt is
-/// the cookie quest's dark-chocolate palette.
+/// the cookie quest's dark-chocolate palette and snow the Christmas level's ice.
 public enum AsteroidTint: String, Codable, Sendable, CaseIterable {
-    case purple, pink, gray, blue, darkblue, burnt
+    case purple, pink, gray, blue, darkblue, burnt, snow
 }
 
 public struct Crater: Hashable, Codable, Sendable {
@@ -237,6 +239,33 @@ public struct DriftingCookie: Hashable, Codable, Sendable {
     }
 }
 
+/// The lone snowflake that drifts across a run while the Christmas level is
+/// on (createDriftingSnowflake). Caught -> the Christmas level starts.
+public struct DriftingSnowflake: Hashable, Codable, Sendable {
+    public var id: EntityID = "secret_snowflake"
+    public var x: Double
+    public var y: Double
+    /// +2.4 from the left edge, -2.4 from the right; vy is the wobble.
+    public var vx: Double
+    public var radius: Double = 14
+    /// Phase of the vertical wobble (y += sin(frame / 25 + wobble) * 0.7).
+    public var wobble: Double
+    public var rotation: Double = 0
+    public var spin: Double = 0.02
+
+    public init(id: EntityID = "secret_snowflake", x: Double, y: Double, vx: Double, radius: Double = 14,
+                wobble: Double, rotation: Double = 0, spin: Double = 0.02) {
+        self.id = id; self.x = x; self.y = y; self.vx = vx; self.radius = radius
+        self.wobble = wobble; self.rotation = rotation; self.spin = spin
+    }
+}
+
+/// `quest.kind` (game.js startQuest): the secret cookie quest (three levels)
+/// or the Christmas level (one level of presents and snowflakes).
+public enum QuestKind: String, Codable, Sendable, CaseIterable {
+    case cookie, xmas
+}
+
 /// A cookie raining down in quest levels 1 and 2 (createQuestCookie,
 /// game.js:488-506). Drawn like the drifting cookie, at radius 13.
 public struct QuestCookie: Hashable, Codable, Sendable {
@@ -308,7 +337,10 @@ public struct QuestSun: Hashable, Codable, Sendable {
 }
 
 public struct QuestState: Hashable, Codable, Sendable {
-    /// 1...3
+    /// Which quest is running (the Christmas level reuses every field: its
+    /// presents are `cookies`).
+    public var kind: QuestKind
+    /// 1...3 (the Christmas level only has level 1)
     public var level: Int
     public var phase: QuestPhase
     /// Frames left in a banner phase (120; 180 for `complete`).
@@ -325,8 +357,9 @@ public struct QuestState: Hashable, Codable, Sendable {
     /// The lethal little suns (level 3 play phase only).
     public var suns: [QuestSun]
 
-    public init(level: Int, phase: QuestPhase, phaseTimer: Int, timer: Int, goal: Int, collected: Int,
-                cookies: [QuestCookie], boss: QuestBoss?, suns: [QuestSun] = []) {
+    public init(kind: QuestKind = .cookie, level: Int, phase: QuestPhase, phaseTimer: Int, timer: Int,
+                goal: Int, collected: Int, cookies: [QuestCookie], boss: QuestBoss?, suns: [QuestSun] = []) {
+        self.kind = kind
         self.level = level; self.phase = phase; self.phaseTimer = phaseTimer; self.timer = timer
         self.goal = goal; self.collected = collected; self.cookies = cookies; self.boss = boss; self.suns = suns
     }

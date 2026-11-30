@@ -55,7 +55,7 @@ extension AppState {
     }
 
     /// isSecretLocked (ui.js): a secret skin stays locked, developer or not,
-    /// until the cookie quest awards it.
+    /// until its quest (the cookie quest or the Christmas level) awards it.
     func isSecretLocked(_ item: GearItem) -> Bool {
         item.secret && !isOwned(item)
     }
@@ -72,7 +72,7 @@ extension AppState {
     func tapGear(_ item: GearItem) {
         tailorError = nil
         if isSecretLocked(item) {
-            tailorError = "Find the secret cookie — it drifts by once a mission reaches Hard difficulty."
+            tailorError = item.lockedHint
             return
         }
         if !isOwned(item) {

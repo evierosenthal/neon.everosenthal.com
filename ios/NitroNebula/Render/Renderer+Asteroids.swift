@@ -157,6 +157,7 @@ extension Renderer {
         case .blobby: drawBlobbyAsteroid(a, path: path, ctx)
         case .rocky: drawRockyAsteroid(a, path: path, ctx)
         case .burnt: drawBurntCookie(a, path: path, ctx)
+        case .snow: drawSnowAsteroid(a, ctx) // a disc and a crystal, not the vertex outline
         }
     }
 
@@ -165,7 +166,10 @@ extension Renderer {
             let x = CGFloat(a.x), y = CGFloat(a.y), rot = CGFloat(a.rotation)
             if Renderer.useSpriteCache {
                 let maxV = CGFloat(a.vertices.max() ?? 1)
-                let half = CGFloat(a.radius) * maxV + 2.5 + spritePad(blur: 10)
+                // the snowflake's disc is a full radius wide and glows wider (blur 12)
+                let half = a.style == .snow
+                    ? CGFloat(a.radius) * max(1, maxV) + 2.5 + spritePad(blur: 12)
+                    : CGFloat(a.radius) * maxV + 2.5 + spritePad(blur: 10)
                 let sprite = sprites.sprite(key: "a:\(a.id)", tick: f.tickCount, halfExtent: half) { sc in
                     drawAsteroidBody(a, sc)
                 }

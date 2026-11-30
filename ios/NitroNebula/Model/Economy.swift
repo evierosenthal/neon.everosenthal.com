@@ -18,6 +18,9 @@ enum Economy {
     /// The secret cookie quest's reward (ui.js `COOKIE_QUEST_COINS`).
     static let cookieQuestCoins = 1000
 
+    /// The Christmas level's reward (ui.js `XMAS_QUEST_COINS`).
+    static let xmasQuestCoins = 500
+
     /// applyCoinPowers (ui.js): Star Fire doubles and Money Storm triples any
     /// coin payout — mission pay and the cookie quest reward alike.
     static func applyCoinPowers(_ amount: Int, flamePower: FlamePower?) -> Int {

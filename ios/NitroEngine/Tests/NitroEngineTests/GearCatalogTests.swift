@@ -3,7 +3,7 @@ import XCTest
 
 final class GearCatalogTests: XCTestCase {
     func testCounts() {
-        XCTAssertEqual(GearCatalog.skins.count, 27)
+        XCTAssertEqual(GearCatalog.skins.count, 28)
         XCTAssertEqual(GearCatalog.trails.count, 25)
         XCTAssertEqual(GearCatalog.flames.count, 24)
     }
@@ -22,7 +22,7 @@ final class GearCatalogTests: XCTestCase {
             "cyan", "rose", "emerald", "ice", "candy", "toxic", "gold", "magma", "amethyst", "void", "stealth",
             "lime", "bubblegum", "oceanwave", "grape", "sunset", "cherrybomb", "copper", "cottoncandy",
             "midnightgold", "emeraldroyale", "dragonfire", "aurora", "galaxy",
-            "cookie", "chocochip", "goldencookie"
+            "cookie", "chocochip", "goldencookie", "santa"
         ])
         XCTAssertEqual(GearCatalog.trails.map(\.id), [
             "classic", "rosepetal", "bubble", "lemon", "mint", "ember", "lavender", "goldrush", "sky", "frost",
@@ -38,7 +38,7 @@ final class GearCatalogTests: XCTestCase {
     }
 
     func testIdsAreUnique() {
-        XCTAssertEqual(Set(GearCatalog.skins.map(\.id)).count, 27)
+        XCTAssertEqual(Set(GearCatalog.skins.map(\.id)).count, 28)
         XCTAssertEqual(Set(GearCatalog.trails.map(\.id)).count, 25)
         XCTAssertEqual(Set(GearCatalog.flames.map(\.id)).count, 24)
     }
@@ -84,7 +84,8 @@ final class GearCatalogTests: XCTestCase {
     /// last on the rack, with the web's exact colors.
     func testSecretSkins() throws {
         XCTAssertEqual(GearCatalog.secretSkinIDs, ["cookie", "chocochip", "goldencookie"])
-        XCTAssertEqual(GearCatalog.skins.filter(\.secret).map(\.id), GearCatalog.secretSkinIDs)
+        XCTAssertEqual(GearCatalog.skins.filter(\.secret).map(\.id), GearCatalog.secretSkinIDs + GearCatalog.xmasSkinIDs)
+        XCTAssertEqual(GearCatalog.prizeSkinIDs(for: .cookie), GearCatalog.secretSkinIDs)
         for id in GearCatalog.secretSkinIDs {
             let s = GearCatalog.skin(id: id)
             XCTAssertEqual(s.price, 0, id)

@@ -58,6 +58,17 @@ extension GameEngine {
             s.cookieSpawnFrame = -2 // Easy / Medium: scheduled when the run reaches Hard difficulty
         }
 
+        // Christmas level: while config.holiday is .xmas, a snowflake drifts
+        // through any local run 10-30 s in. One random here, after the
+        // cookie's; without a holiday nothing is drawn.
+        if config.holiday == .xmas && config.online == nil {
+            if let hooked = config.snowflakeSpawnFrame {
+                s.snowflakeSpawnFrame = hooked // test hook: no random consumed
+            } else {
+                s.snowflakeSpawnFrame = 600 + Int((random() * 1201).rounded(.down)) // 10-30 s in
+            }
+        }
+
         // keysPressed = {} on the web; `input` belongs to the app here and is
         // left alone (setPaused clears it, like the web).
         controlMode = .mouse

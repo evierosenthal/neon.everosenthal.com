@@ -8,7 +8,18 @@ extension GameEngine {
 
     /// game.js:1347-1349 questLevelDef()
     var questLevelDef: QuestLevelDef {
-        GameConstants.questLevels[s.quest!.level - 1]
+        questLevels[s.quest!.level - 1]
+    }
+
+    /// game.js questLevels(): the cookie quest's three levels or the
+    /// Christmas level's one.
+    var questLevels: [QuestLevelDef] {
+        GameConstants.levels(for: s.quest!.kind)
+    }
+
+    /// game.js questIsBossLevel(): the Giant Cookie's level.
+    var questIsBossLevel: Bool {
+        s.quest!.kind == .cookie && s.quest!.level == 3
     }
 
     /// game.js:1319-1343 updateDriftingCookie: the drifting cookie appears
@@ -39,7 +50,7 @@ extension GameEngine {
             if (dx * dx + dy * dy).squareRoot() < c.radius + p.radius + 8 {
                 let cx = c.x
                 let cy = c.y
-                startQuest()
+                startQuest(.cookie)
                 addFloatingText(x: cx, y: cy, text: "SECRET LEVEL!", color: GameConstants.cookieGold, scale: 1.6)
                 shake = 8
                 return
@@ -51,28 +62,68 @@ extension GameEngine {
         }
     }
 
-    /// game.js:1352-1372 startQuest: catching the cookie wipes the field —
+    /// game.js updateDriftingSnowflake: the cookie's twin for the Christmas
+    /// level. Appears on `snowflakeSpawnFrame`, wobbles across the screen and
+    /// starts the Christmas level when a ship touches it. Runs right after
+    /// updateDriftingCookie() (skipped on the frame the cookie is caught).
+    /// Randoms: the factory's three on the spawn frame; on a catch,
+    /// startQuest()'s bursts and then the "MERRY CHRISTMAS!" text id.
+    func updateDriftingSnowflake() {
+        if s.frame == s.snowflakeSpawnFrame && s.snowflake == nil {
+            s.snowflake = createDriftingSnowflake(width: worldSize.width, height: worldSize.height)
+        }
+        guard s.snowflake != nil else { return }
+        s.snowflake!.x += s.snowflake!.vx
+        s.snowflake!.y += sin(Double(s.frame) / 25 + s.snowflake!.wobble) * 0.7
+        s.snowflake!.rotation += s.snowflake!.spin
+        let c = s.snowflake!
+        let ships: [Player?] = [s.player, s.player2]
+        for maybe in ships {
+            guard let p = maybe else { continue }
+            let dx = p.x - c.x
+            let dy = p.y - c.y
+            if (dx * dx + dy * dy).squareRoot() < c.radius + p.radius + 8 {
+                let cx = c.x
+                let cy = c.y
+                startQuest(.xmas)
+                addFloatingText(x: cx, y: cy, text: "MERRY CHRISTMAS!", color: GameConstants.snowWhite, scale: 1.6)
+                shake = 8
+                return
+            }
+        }
+        // Gone once it is 60 px past the far edge
+        if (c.vx > 0 && c.x > worldSize.width + 60) || (c.vx < 0 && c.x < -60) {
+            s.snowflake = nil
+        }
+    }
+
+    /// game.js startQuest(kind): catching a doorway wipes the field —
     /// every asteroid bursts into 6 of its own-colored particles
     /// (createParticle, asteroid array order), then asteroids, orbs and
-    /// treats are cleared — and level 1's intro begins.
-    func startQuest() {
+    /// treats are cleared — and level 1's intro begins. The other doorway,
+    /// if it is on screen, leaves and comes back 10 s later (no randoms).
+    func startQuest(_ kind: QuestKind) {
         for a in s.asteroids {
             for _ in 0..<6 { s.particles.append(createParticle(x: a.x, y: a.y, color: a.color)) }
         }
         s.asteroids = []
         s.powerUps = []
         s.collectibles = []
+        if kind == .xmas && s.cookie != nil { s.cookieSpawnFrame = s.frame + 600 }
+        if kind != .xmas && s.snowflake != nil { s.snowflakeSpawnFrame = s.frame + 600 }
         s.cookie = nil
+        s.snowflake = nil
         s.quest = QuestState(
+            kind: kind,
             level: 1,
             phase: .intro,
             phaseTimer: 120,  // frames left in a banner phase
             timer: 0,         // play frames elapsed in this level
-            goal: GameConstants.questLevels[0].goal,
+            goal: GameConstants.levels(for: kind)[0].goal,
             collected: 0,
             cookies: [],
             boss: nil)
-        delegate?.engine(self, questEvent: .start, level: 1)
+        delegate?.engine(self, questEvent: .start, level: 1, kind: kind)
     }
 
     /// game.js:1378-1398 beginQuestPlay — intro -> play: the blasters are
@@ -81,7 +132,7 @@ extension GameEngine {
     func beginQuestPlay() {
         s.quest!.phase = .play
         s.quest!.timer = 0
-        if s.quest!.level == 3 {
+        if questIsBossLevel {
             s.quest!.boss = QuestBoss(
                 x: worldSize.width / 2,
                 y: worldSize.height * 0.28,
@@ -112,7 +163,7 @@ extension GameEngine {
         s.quest!.phaseTimer = 120
         s.quest!.boss = nil
         s.quest!.suns = []
-        delegate?.engine(self, questEvent: .levelWon, level: s.quest!.level)
+        delegate?.engine(self, questEvent: .levelWon, level: s.quest!.level, kind: s.quest!.kind)
     }
 
     /// game.js:1408-1414
@@ -121,7 +172,7 @@ extension GameEngine {
         s.quest!.phaseTimer = 120
         s.quest!.boss = nil
         s.quest!.suns = []
-        delegate?.engine(self, questEvent: .failed, level: s.quest!.level)
+        delegate?.engine(self, questEvent: .failed, level: s.quest!.level, kind: s.quest!.kind)
     }
 
     /// game.js:1416-1486 updateQuest: phase machine + per-frame spawn rolls
@@ -132,8 +183,13 @@ extension GameEngine {
     /// not rolled when `burnt` is 0), each followed by its factory's draws
     /// on a hit; then, on level 3 every 150th play frame, the 8 crumb ids.
     /// Banner phases and the intro draw nothing.
+    /// (The Christmas level rolls presents with `rain` and snowflake asteroids
+    /// with `burnt`, through the same factories' draws.) A doorway that falls
+    /// due while a quest is running waits: it is pushed back 10 s at a time.
     func updateQuest() {
         let def = questLevelDef
+        if s.cookieSpawnFrame == s.frame { s.cookieSpawnFrame += 600 }
+        if s.snowflakeSpawnFrame == s.frame { s.snowflakeSpawnFrame += 600 }
         if s.quest!.phase == .intro {
             s.quest!.phaseTimer -= 1
             if s.quest!.phaseTimer <= 0 { beginQuestPlay() }
@@ -146,7 +202,9 @@ extension GameEngine {
                 s.quest!.cookies.append(createQuestCookie(width: worldSize.width))
             }
             if def.burnt > 0 && random() < def.burnt {
-                s.asteroids.append(createBurntCookie(width: worldSize.width, height: worldSize.height))
+                s.asteroids.append(s.quest!.kind == .xmas
+                    ? createSnowAsteroid(width: worldSize.width, height: worldSize.height)
+                    : createBurntCookie(width: worldSize.width, height: worldSize.height))
             }
             if var b = s.quest!.boss {
                 b.x += b.vx
@@ -178,7 +236,7 @@ extension GameEngine {
                     }
                 }
             }
-            if s.quest!.level == 3 && s.quest!.timer % GameConstants.questWeaponResupply == 0
+            if questIsBossLevel && s.quest!.timer % GameConstants.questWeaponResupply == 0
                 && s.activeEffects.weaponUpgrade <= 0 && !hasWeaponOrbWaiting() {
                 s.powerUps.append(createQuestWeaponOrb(width: worldSize.width, height: worldSize.height))
             }
@@ -189,18 +247,18 @@ extension GameEngine {
         s.quest!.phaseTimer -= 1
         if s.quest!.phaseTimer > 0 { return }
         if s.quest!.phase == .won {
-            if s.quest!.level < 3 {
+            if s.quest!.level < questLevels.count {
                 s.quest!.level += 1
                 s.quest!.phase = .intro
                 s.quest!.phaseTimer = 120
                 s.quest!.timer = 0
-                s.quest!.goal = GameConstants.questLevels[s.quest!.level - 1].goal
+                s.quest!.goal = questLevels[s.quest!.level - 1].goal
                 s.quest!.collected = 0
                 s.quest!.cookies = []
             } else {
                 s.quest!.phase = .complete
                 s.quest!.phaseTimer = 180
-                delegate?.engineDidCompleteQuest(self)
+                delegate?.engine(self, didCompleteQuest: s.quest!.kind)
             }
         } else {
             s.quest = nil // 'complete' or 'failed': back to the nebula
@@ -240,7 +298,9 @@ extension GameEngine {
                     s.quest!.collected += 1
                     delegate?.engine(self, scoreDidChange: s.score)
                     addFloatingText(x: c.x, y: c.y, text: "+50", color: GameConstants.cookieGold, scale: 0.95)
-                    createShockwaveRing(x: c.x, y: c.y, color: GameConstants.cookieColor, count: 6)
+                    createShockwaveRing(x: c.x, y: c.y,
+                                        color: s.quest!.kind == .xmas ? GameConstants.snowColor : GameConstants.cookieColor,
+                                        count: 6)
                     if s.quest!.collected % GameConstants.questHealEvery == 0 {
                         // Every 5th cookie patches the hull
                         s.health = min(100, s.health + GameConstants.questHealAmount)
@@ -248,7 +308,7 @@ extension GameEngine {
                         addFloatingText(x: c.x, y: c.y - 22, text: "+\(GameConstants.questHealAmount)% HULL", color: "#22c55e", scale: 1.05)
                     }
                     s.quest!.cookies.remove(at: i)
-                    if s.quest!.collected >= s.quest!.goal && s.quest!.level < 3 { questLevelWon() }
+                    if s.quest!.collected >= s.quest!.goal && !questIsBossLevel { questLevelWon() }
                     break
                 }
             }

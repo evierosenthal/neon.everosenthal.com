@@ -261,7 +261,7 @@ extension GameEngine {
             let a = s.asteroids[i]
             if a.x < -100 || a.x > w + 100 || a.y < -100 || a.y > h + 100 {
                 s.asteroids.remove(at: i)
-                if a.style != .burnt {
+                if a.style != .burnt && a.style != .snow {
                     s.score += 10
                     delegate?.engine(self, scoreDidChange: s.score)
                 }

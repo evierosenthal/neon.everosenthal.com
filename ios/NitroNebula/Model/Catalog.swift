@@ -41,22 +41,44 @@ struct GearItem: Identifiable, Hashable, Sendable {
     /// Fires only.
     let powerLabel: String?
     let hasPower: Bool
-    /// Secret skins (cookie quest): never purchasable, never free for developers.
+    /// Secret skins (quest prizes): never purchasable, never free for developers.
     let secret: Bool
+    /// The quest that awards a secret skin: `.xmas` for the Christmas
+    /// level's, nil for the cookie quest's (like the web's `skin.quest`).
+    let quest: QuestKind?
 
     init(skin: Skin) {
         tab = .skins; id = skin.id; name = skin.name; price = skin.price
-        powerLabel = nil; hasPower = false; secret = skin.secret
+        powerLabel = nil; hasPower = false; secret = skin.secret; quest = skin.quest
     }
 
     init(trail: Trail) {
         tab = .trails; id = trail.id; name = trail.name; price = trail.price
-        powerLabel = nil; hasPower = false; secret = false
+        powerLabel = nil; hasPower = false; secret = false; quest = nil
     }
 
     init(flame: Flame) {
         tab = .flames; id = flame.id; name = flame.name; price = flame.price
-        powerLabel = flame.powerLabel; hasPower = flame.power != nil; secret = false
+        powerLabel = flame.powerLabel; hasPower = flame.power != nil; secret = false; quest = nil
+    }
+
+    /// The card's label while a secret skin is still locked (ui.js secretLockLabel).
+    var lockedLabel: String {
+        quest == .xmas ? "SECRET · FINISH THE CHRISTMAS LEVEL" : "SECRET · FINISH THE COOKIE QUEST"
+    }
+
+    /// What tapping a locked secret skin says (ui.js secretLockHint).
+    var lockedHint: String {
+        quest == .xmas
+            ? "Catch the secret snowflake — it drifts by during Christmas week (Dec 18–26)."
+            : "Find the secret cookie — it drifts by once a mission reaches Hard difficulty."
+    }
+
+    /// The locked card's VoiceOver wording.
+    var lockedAccessibility: String {
+        quest == .xmas
+            ? "secret, finish the Christmas level to unlock"
+            : "secret, finish the cookie quest in Hard mode to unlock"
     }
 }
 

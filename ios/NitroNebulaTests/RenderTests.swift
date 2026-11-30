@@ -267,6 +267,52 @@ nonisolated final class RenderTests: XCTestCase {
         XCTAssertEqual(Renderer.formatClock(frames: 3660), "1:01")
     }
 
+    /// The Christmas level's layer: the snowflake doorway, falling presents,
+    /// a snowflake asteroid, Santa's sleigh (reindeer out front) in place of
+    /// the rocket, the status line and each banner — with and without the
+    /// sprite cache.
+    @MainActor func testChristmasLevelLayerRenders() {
+        var noise = Noise()
+        let cached = Renderer.useSpriteCache
+        defer { Renderer.useSpriteCache = cached }
+        for useCache in [true, false] {
+            Renderer.useSpriteCache = useCache
+            let renderer = Renderer()
+            for phase in QuestPhase.allCases {
+                var frame = makeFixture(flame1: GearCatalog.flame(id: "classic"), flame2: GearCatalog.flame(id: "classic"))
+                frame.config.skin = GearCatalog.skin(id: "santa")
+                frame.state.player.vx = 0 // upright, so the reindeer are straight ahead
+                frame.state.snowflake = DriftingSnowflake(x: 200, y: 330, vx: 2.4, wobble: 1)
+                let presents = (0..<4).map { i in
+                    QuestCookie(id: "qc\(i)", x: 300 + Double(i) * 80, y: 250, vx: 0, vy: 3, rotation: 0, spin: 0.02)
+                }
+                frame.state.quest = QuestState(kind: .xmas, level: 1, phase: phase, phaseTimer: 60, timer: 600,
+                                               goal: 20, collected: 7, cookies: presents, boss: nil, suns: [])
+                frame.state.asteroids.append(
+                    makeAsteroid(id: "snow", x: 650, y: 330, radius: 20, style: .snow, tint: .snow, noise: &noise))
+                let bmp = render(frame, renderer: renderer, name: "render-xmas-\(phase.rawValue)-\(useCache ? "cached" : "live").png")
+                let s = RenderTests.scale
+                let ship = frame.state.player
+                let R = CGFloat(ship.radius)
+                var samples: [(String, CGFloat, CGFloat)] = [
+                    ("snowflake doorway", 200, 330),
+                    ("present", 300, 250),
+                    ("snowflake asteroid", 650, 330),
+                    ("sleigh", CGFloat(ship.x), CGFloat(ship.y) + R * 0.5),
+                    ("lead reindeer", CGFloat(ship.x), CGFloat(ship.y) - R * 1.2),
+                    ("status line", RenderTests.width / 2, 120)
+                ]
+                if phase != .play {
+                    samples.append(("banner title", RenderTests.width / 2 + 10, RenderTests.height / 2 - 30))
+                }
+                for (name, x, y) in samples {
+                    XCTAssertFalse(bmp.isBackground(x: x, y: y, scale: s),
+                                   "\(name) at (\(x), \(y)) is still background (phase \(phase), cache \(useCache))")
+                }
+            }
+        }
+    }
+
     @MainActor func testEveryExhaustStyleRenders() {
         let renderer = Renderer()
         let pairs: [(String, String)] = [

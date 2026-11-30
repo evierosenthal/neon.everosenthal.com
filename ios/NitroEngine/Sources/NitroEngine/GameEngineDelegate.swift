@@ -20,17 +20,18 @@ public protocol GameEngineDelegate: AnyObject {
     func engineDidTakeHit(_ engine: GameEngine)
     /// Online: a message for the other side (host: snapshots; guest: input).
     func engine(_ engine: GameEngine, send message: NetMessage)
-    /// Secret cookie quest finished: fired once, when level 3's 'complete'
-    /// banner starts (game.js onQuestComplete). The app pays the 1000 coins
-    /// (fire coin powers apply) and unlocks the three secret skins.
-    func engineDidCompleteQuest(_ engine: GameEngine)
-    /// Secret cookie quest notices (game.js onQuestEvent): `.start` level 1,
-    /// `.levelWon` 1...3, `.failed` the level whose clock ran out.
-    func engine(_ engine: GameEngine, questEvent: QuestEvent, level: Int)
+    /// A quest finished: fired once, when the last level's 'complete' banner
+    /// starts (game.js onQuestComplete(kind)). The app pays the prize (fire
+    /// coin powers apply) and unlocks the quest's skins: 1000 coins and the
+    /// three cookie skins, or 500 coins and the Santa Sleigh for `.xmas`.
+    func engine(_ engine: GameEngine, didCompleteQuest kind: QuestKind)
+    /// Quest notices (game.js onQuestEvent(kind, level, quest)): `.start`
+    /// level 1, `.levelWon` 1...3, `.failed` the level whose clock ran out.
+    func engine(_ engine: GameEngine, questEvent: QuestEvent, level: Int, kind: QuestKind)
 }
 
 public extension GameEngineDelegate {
     func engine(_ engine: GameEngine, send message: NetMessage) {}
-    func engineDidCompleteQuest(_ engine: GameEngine) {}
-    func engine(_ engine: GameEngine, questEvent: QuestEvent, level: Int) {}
+    func engine(_ engine: GameEngine, didCompleteQuest kind: QuestKind) {}
+    func engine(_ engine: GameEngine, questEvent: QuestEvent, level: Int, kind: QuestKind) {}
 }

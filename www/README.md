@@ -220,3 +220,34 @@ iOS parity harness stubs). From the repo root:
 ```
 /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc www/tests/cookie-quest.jsc.js
 ```
+
+## Holiday levels: Christmas
+
+During **Christmas week (December 18–26, by the player's own clock)** a second doorway joins the
+cookie: a glowing snowflake drifts across the screen 10 to 30 seconds into every local run (any
+difficulty; never online). Touch it and the field clears into the **Christmas level**, SNOWFALL:
+catch **20 falling presents in 45 s** (50 points each; the magnet pulls them; every 5th patches
+the hull by 10%) while snowflake asteroids fall — they hit like asteroids and can be shot for 20
+with the W orb that drops in at the start. The cookie quest's music plays.
+
+Running out of time drops you back into the normal run with no prize. Catching all 20 pays
+**500 coins** (Star Fire / Money Storm multipliers apply) and unlocks the secret **Santa Sleigh**
+skin, which swaps the rocket for Santa in a sleigh pulled by three reindeer (Rudolph in front).
+Like the cookie skins it can't be bought and isn't free for developers. `localStorage` remembers
+the win under `neon_nebula_xmas_quest`; beating the level again pays the coins again.
+
+If both doorways are due in the same run, catching one makes the other wait until that quest is
+over. Lead developers can find the snowflake on any day of the year, and get it 3 seconds into
+every run started on Easy or Medium, aimed at their ship (Hard keeps the cookie shortcut; the
+snowflake still comes at its random time there).
+
+The level runs on the cookie quest's machinery (`state.quest.kind` is `'cookie'` or `'xmas'`), so
+another holiday is a new level list, doorway and prize. `ui.js` decides the date in
+`activeHoliday()` and passes `holiday: 'xmas'` to `game.start(options)`; test hooks:
+`snowflakeSpawnFrame` and `snowflakeAimAtShip`, the cookie hooks' twins.
+`www/tests/xmas-level.jsc.js` drives the level headlessly (win, timeout, both doorways in one
+run; shared helpers in `www/tests/quest-helpers.jsc.js`):
+
+```
+/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc www/tests/xmas-level.jsc.js
+```

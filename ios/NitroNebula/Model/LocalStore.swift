@@ -27,6 +27,8 @@ struct LocalStore {
         static let flamesOwned = "neon_nebula_flames_owned"
         /// "1" once the secret cookie quest has been finished (ui.js `COOKIE_QUEST_KEY`).
         static let cookieQuest = "neon_nebula_cookie_quest"
+        /// "1" once the Christmas level has been finished (ui.js `XMAS_QUEST_KEY`).
+        static let xmasQuest = "neon_nebula_xmas_quest"
 
         static func highScore(_ mode: GameMode) -> String { highScorePrefix + mode.rawValue }
 
@@ -158,6 +160,12 @@ struct LocalStore {
     var cookieQuestDone: Bool {
         get { string(Key.cookieQuest) == "1" }
         nonmutating set { if newValue { set("1", for: Key.cookieQuest) } else { remove(Key.cookieQuest) } }
+    }
+
+    /// The same for the Christmas level.
+    var xmasQuestDone: Bool {
+        get { string(Key.xmasQuest) == "1" }
+        nonmutating set { if newValue { set("1", for: Key.xmasQuest) } else { remove(Key.xmasQuest) } }
     }
 
     /// The `Y-M-D` stamp of the last daily claim, if any.

@@ -93,7 +93,7 @@ struct GearCard: View {
             } else if owned {
                 status("EQUIP", color: NeonColors.slate500)
             } else if secretLocked {
-                Text("SECRET · FINISH THE COOKIE QUEST")
+                Text(item.lockedLabel)
                     .font(NeonFont.sans(9, .bold))
                     .tracking(0.6)
                     .foregroundStyle(NeonColors.amber400)
@@ -154,7 +154,7 @@ struct GearCard: View {
         if let power = item.powerLabel { parts.append(power) }
         if equipped { parts.append("in use") }
         else if owned { parts.append("tap to equip") }
-        else if secretLocked { parts.append("secret, finish the cookie quest in Hard mode to unlock") }
+        else if secretLocked { parts.append(item.lockedAccessibility) }
         else { parts.append("\(item.price) coins" + (devFree ? ", free for developers" : "")) }
         return parts.joined(separator: ", ")
     }

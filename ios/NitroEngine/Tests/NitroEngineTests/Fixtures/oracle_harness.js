@@ -82,9 +82,12 @@ var __callbacks = {
   onDifficultyUpdate: function (v) { __events.difficulty = v; },
   onDeath: function () { __events.deaths++; },
   onHit: function () { __events.hits++; },
-  // Secret cookie quest: fired once when level 3 is won; 'kind:level' notices
+  // Quests: fired once when the last level is won; 'event:level' notices
+  // (the Christmas level's carry a ':xmas' suffix)
   onQuestComplete: function () { __events.questComplete++; },
-  onQuestEvent: function (kind, level) { __events.questEvents.push(kind + ':' + level); }
+  onQuestEvent: function (kind, level, quest) {
+    __events.questEvents.push(kind + ':' + level + (quest && quest !== 'cookie' ? ':' + quest : ''));
+  }
 };
 
 var __keys = {};
@@ -109,6 +112,7 @@ function __snapshot(game) {
     health: __events.health, hits: __events.hits, deaths: __events.deaths, gameOver: __events.gameOver,
     // Secret cookie quest telemetry (game.js getDebugPositions) and callbacks
     frame: pos.frame, cookieSpawnFrame: pos.cookieSpawnFrame, cookie: pos.cookie, quest: pos.quest,
+    snowflakeSpawnFrame: pos.snowflakeSpawnFrame, snowflake: pos.snowflake,
     questCookies: pos.questCookies, boss: pos.boss, suns: pos.suns, asteroids: pos.asteroids,
     weapon: pos.weapon, powerUps: pos.powerUps,
     questComplete: __events.questComplete, questEvents: __events.questEvents });

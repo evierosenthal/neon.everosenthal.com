@@ -33,8 +33,11 @@ final class RecordingDelegate: GameEngineDelegate {
     var gameOverScore: Int? = nil
     var sent: [NetMessage] = []
     var onSend: ((NetMessage) -> Void)? = nil
-    /// Cookie quest: engineDidCompleteQuest count and "kind:level" notices.
+    /// Quests: completion count (+ which quest) and "event:level" notices;
+    /// the Christmas level's carry a ":xmas" suffix ("start:1:xmas"), like
+    /// oracle_harness.js records them.
     var questCompletes = 0
+    var questCompleteKinds: [QuestKind] = []
     var questEvents: [String] = []
 
     func engine(_ engine: GameEngine, gameOverWithScore score: Int) { gameOverScore = score }
@@ -44,8 +47,10 @@ final class RecordingDelegate: GameEngineDelegate {
     func engineDidStartDeath(_ engine: GameEngine) { deaths += 1 }
     func engineDidTakeHit(_ engine: GameEngine) { hits += 1 }
     func engine(_ engine: GameEngine, send message: NetMessage) { sent.append(message); onSend?(message) }
-    func engineDidCompleteQuest(_ engine: GameEngine) { questCompletes += 1 }
-    func engine(_ engine: GameEngine, questEvent: QuestEvent, level: Int) { questEvents.append("\(questEvent.rawValue):\(level)") }
+    func engine(_ engine: GameEngine, didCompleteQuest kind: QuestKind) { questCompletes += 1; questCompleteKinds.append(kind) }
+    func engine(_ engine: GameEngine, questEvent: QuestEvent, level: Int, kind: QuestKind) {
+        questEvents.append("\(questEvent.rawValue):\(level)" + (kind == .cookie ? "" : ":\(kind.rawValue)"))
+    }
 }
 
 let testWorld = WorldSize(width: 800, height: 600)

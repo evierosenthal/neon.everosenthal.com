@@ -46,6 +46,14 @@ extension AppState {
         let devShortcut = isLeadDeveloper && diff >= 1.0 && diff < 5.0
         config.cookieSpawnFrame = debugCookieSpawnFrame ?? (devShortcut ? 180 : nil)
         config.cookieAimAtShip = debugCookieAimAtShip || devShortcut
+        // Holiday level: during Christmas week (and always for lead
+        // developers) a snowflake drifts by 10–30 s into the run. Lead
+        // developers get it 3 s into every Easy or Medium run, aimed at the
+        // ship — Hard runs keep the cookie shortcut above (ui.js does the same).
+        config.holiday = debugHoliday ?? activeHoliday(now: holidayClock())
+        let snowShortcut = isLeadDeveloper && diff < 1.0
+        config.snowflakeSpawnFrame = debugSnowflakeSpawnFrame ?? (snowShortcut ? 180 : nil)
+        config.snowflakeAimAtShip = debugSnowflakeAimAtShip || snowShortcut
         let gear1 = loadout1.resolved
         config.skin = gear1.skin
         config.trail = gear1.trail

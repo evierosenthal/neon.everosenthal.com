@@ -4,6 +4,12 @@ import Foundation
 // prices are shared with the web and the server, so they must match exactly.
 // The catalog itself lives in GearCatalog.swift.
 
+/// `skin.shape` (ui.js): a skin that replaces the rocket's body with other
+/// art. `sleigh` is Santa's sleigh pulled by three reindeer.
+public enum SkinShape: String, Codable, Sendable, CaseIterable {
+    case sleigh
+}
+
 public struct Skin: Hashable, Codable, Sendable, Identifiable {
     public let id: String
     public let name: String
@@ -20,20 +26,28 @@ public struct Skin: Hashable, Codable, Sendable, Identifiable {
     /// Secret skins (ui.js:132-140): earned only by finishing the cookie
     /// quest — never purchasable and never free for developers.
     public var secret: Bool = false
+    /// Which quest awards a secret skin (ui.js `quest`): nil = the cookie
+    /// quest, `.xmas` = the Christmas level.
+    public var quest: QuestKind? = nil
+    /// Body art that replaces the rocket (nil = the rocket).
+    public var shape: SkinShape? = nil
 
     public init(id: String, name: String, price: Int, accent: CSSColor,
                 hull: [CSSColor]? = nil, window: [CSSColor]? = nil,
-                accentGradient: [CSSColor]? = nil, animated: Bool = false, secret: Bool = false) {
+                accentGradient: [CSSColor]? = nil, animated: Bool = false, secret: Bool = false,
+                quest: QuestKind? = nil, shape: SkinShape? = nil) {
         self.id = id; self.name = name; self.price = price; self.accent = accent
         self.hull = hull; self.window = window; self.accentGradient = accentGradient
         self.animated = animated; self.secret = secret
+        self.quest = quest; self.shape = shape
     }
 
-    // Codable by hand so `secret` is only written when true: the JSON of
-    // every pre-existing skin (and what the parity test hands game.js) is
-    // byte-for-byte what the synthesized conformance produced before.
+    // Codable by hand so `secret`, `quest` and `shape` are only written when
+    // set: the JSON of every pre-existing skin (and what the parity test
+    // hands game.js) is byte-for-byte what the synthesized conformance
+    // produced before.
     enum CodingKeys: String, CodingKey {
-        case id, name, price, accent, hull, window, accentGradient, animated, secret
+        case id, name, price, accent, hull, window, accentGradient, animated, secret, quest, shape
     }
 
     public init(from decoder: Decoder) throws {
@@ -47,6 +61,8 @@ public struct Skin: Hashable, Codable, Sendable, Identifiable {
         accentGradient = try c.decodeIfPresent([CSSColor].self, forKey: .accentGradient)
         animated = try c.decodeIfPresent(Bool.self, forKey: .animated) ?? false
         secret = try c.decodeIfPresent(Bool.self, forKey: .secret) ?? false
+        quest = try c.decodeIfPresent(QuestKind.self, forKey: .quest)
+        shape = try c.decodeIfPresent(SkinShape.self, forKey: .shape)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -60,6 +76,8 @@ public struct Skin: Hashable, Codable, Sendable, Identifiable {
         try c.encodeIfPresent(accentGradient, forKey: .accentGradient)
         try c.encode(animated, forKey: .animated)
         if secret { try c.encode(secret, forKey: .secret) }
+        try c.encodeIfPresent(quest, forKey: .quest)
+        try c.encodeIfPresent(shape, forKey: .shape)
     }
 }
 

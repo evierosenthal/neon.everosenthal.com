@@ -23,6 +23,8 @@ extension Renderer {
         var winStops: [RGBA]
         var skinId: String
         var animated: Bool
+        /// The Santa Sleigh skin: a sleigh and reindeer instead of the rocket.
+        var sleigh = false
     }
 
     static let defaultHullStops: [CSSColor] = ["#94a3b8", "#f1f5f9", "#e2e8f0", "#64748b"]
@@ -55,7 +57,8 @@ extension Renderer {
         let winStops = winCSS.map { Colors.rgba($0) }
         return ShipLook(accent: accent, finFill: finFill, noseFill: noseFill, stripeFill: stripeFill,
                         hullStops: hullStops, winStops: winStops,
-                        skinId: skin?.id ?? "stock:\(p.color.css)", animated: skin?.animated ?? false)
+                        skinId: skin?.id ?? "stock:\(p.color.css)", animated: skin?.animated ?? false,
+                        sleigh: skin?.shape == .sleigh)
     }
 
     private func fillPart(_ path: CGPath, with fill: ShipFill, shadow: (blur: CGFloat, color: RGBA)?, _ ctx: CGContext) {
@@ -70,9 +73,14 @@ extension Renderer {
         }
     }
 
-    /// Fins, hull, nose, stripe, porthole and nozzle in local coordinates.
+    /// Fins, hull, nose, stripe, porthole and nozzle in local coordinates —
+    /// or Santa's sleigh and reindeer for the skin with `shape: .sleigh`.
     func drawShipHull(_ p: Player, look: ShipLook, _ ctx: CGContext) {
         let R = CGFloat(p.radius)
+        if look.sleigh {
+            drawSantaSleigh(R, accent: look.accent, ctx)
+            return
+        }
         let white85 = RGBA(r: 1, g: 1, b: 1, a: 0.85)
         let white90 = RGBA(r: 1, g: 1, b: 1, a: 0.9)
 
@@ -344,8 +352,10 @@ extension Renderer {
                 let R = CGFloat(p.radius)
                 let key = "ship:\(p.id.rawValue):\(look.skinId):\(p.radius)"
                 let variant = look.animated ? f.tickCount / 2 : 0
+                // the reindeer reach further ahead than the rocket's nose
+                let reach = look.sleigh ? Renderer.sleighReach : 1.6
                 let sprite = sprites.sprite(key: key, variant: variant, tick: f.tickCount,
-                                            halfExtent: R * 1.6 + spritePad(blur: 14)) { sc in
+                                            halfExtent: R * reach + spritePad(blur: 14)) { sc in
                     drawShipHull(p, look: look, sc)
                 }
                 if let sprite { ctx.drawSpriteAtOrigin(sprite) }

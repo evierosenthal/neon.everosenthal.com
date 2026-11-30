@@ -77,6 +77,8 @@ extension GameEngine {
         } else {
             updateSpawns()
             updateDriftingCookie() // the secret cookie: spawn on its frame, drift, catch
+            // The Christmas snowflake, unless the cookie was caught just now
+            if s.quest == nil { updateDriftingSnowflake() }
         }
 
         // Projectiles (L1211-1219)

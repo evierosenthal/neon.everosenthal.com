@@ -77,11 +77,21 @@ public enum GearCatalog {
         Skin(id: "goldencookie", name: "Golden Cookie", price: 0, accent: "#fbbf24",
              hull: ["#b45309", "#fef3c7", "#fcd34d", "#92400e"],
              window: ["#fffbeb", "#fde68a", "#78350f"],
-             accentGradient: ["#fde68a", "#fbbf24", "#b45309"], secret: true)
+             accentGradient: ["#fde68a", "#fbbf24", "#b45309"], secret: true),
+        // The Christmas level's prize: Santa's sleigh pulled by reindeer,
+        // drawn instead of the rocket (ui.js `shape: 'sleigh'`).
+        Skin(id: "santa", name: "Santa Sleigh", price: 0, accent: "#ef4444",
+             secret: true, quest: .xmas, shape: .sleigh)
     ]
 
     /// The ids the cookie quest unlocks (ui.js SECRET_SKIN_IDS), in rack order.
     public static let secretSkinIDs: [String] = ["cookie", "chocochip", "goldencookie"]
+    /// The ids the Christmas level unlocks (ui.js XMAS_SKIN_IDS).
+    public static let xmasSkinIDs: [String] = ["santa"]
+    /// The skins a finished quest of `kind` awards.
+    public static func prizeSkinIDs(for kind: QuestKind) -> [String] {
+        kind == .xmas ? xmasSkinIDs : secretSkinIDs
+    }
 
     // MARK: Thruster trails (ui.js:132-160)
 

@@ -48,9 +48,9 @@ extension AppState: @MainActor GameEngineDelegate {
             pendingHUDHealth = nil
             if h != health { health = h }
         }
-        if pendingQuestComplete {
-            pendingQuestComplete = false
-            handleQuestComplete()
+        if let kind = pendingQuestComplete {
+            pendingQuestComplete = nil
+            handleQuestComplete(kind)
         }
         if let final = pendingGameOver {
             pendingGameOver = nil

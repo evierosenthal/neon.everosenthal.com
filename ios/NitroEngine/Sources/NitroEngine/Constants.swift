@@ -26,6 +26,21 @@ public enum GameConstants {
         QuestLevelDef(name: "THE COOKIE JAR", duration: 4500, goal: 1, rain: 0, burnt: 0.02, asteroids: 0.2,
                       hint: "CRACK THE COOKIE JAR · DON'T TOUCH THE SUNS")
     ]
+    /// XMAS_LEVELS: the Christmas level (one level: catch presents, dodge
+    /// snowflake asteroids), indexed like questLevels.
+    public static let xmasLevels: [QuestLevelDef] = [
+        QuestLevelDef(name: "SNOWFALL", duration: 2700, goal: 20, rain: 0.05, burnt: 0.04, asteroids: 0,
+                      hint: "CATCH 20 PRESENTS · DODGE THE SNOWFLAKES")
+    ]
+    /// The level list of a quest kind (game.js questLevels()).
+    public static func levels(for kind: QuestKind) -> [QuestLevelDef] {
+        kind == .xmas ? xmasLevels : questLevels
+    }
+    /// SNOW_COLOR / SNOW_WHITE / SNOW_GLOW: the Christmas level's ice blues
+    /// (snowflake asteroid debris + pickup rings, texts and crystals, glow).
+    public static let snowColor: CSSColor = "#bae6fd"
+    public static let snowWhite: CSSColor = "#f0f9ff"
+    public static let snowGlow: CSSColor = "#38bdf8"
     /// QUEST_BOSS_HP
     /// QUEST_MIN_DIFFICULTY: the cookie is scheduled once a run reaches this
     /// (the start of the Hard tier).

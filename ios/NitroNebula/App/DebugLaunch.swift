@@ -1,4 +1,5 @@
 import Foundation
+import NitroEngine
 
 #if DEBUG
 /// Screenshot and QA helper: `NEON_SCREEN=<name>` in the environment (or
@@ -13,7 +14,11 @@ import Foundation
 /// `playing` / `pause` screens launch. `NEON_COOKIE_FRAME=<frame>` (or
 /// `-cookieSpawnFrame <frame>`) makes the secret cookie appear on that frame
 /// of every Hard run, and `NEON_COOKIE_AIM=1` (or `-cookieAimAtShip`) aims
-/// it at the ship, so the cookie quest can be reached in seconds. Debug only.
+/// it at the ship, so the cookie quest can be reached in seconds.
+/// `NEON_HOLIDAY=xmas` switches the Christmas level on outside Christmas
+/// week, `NEON_SNOWFLAKE_FRAME=<frame>` (or `-snowflakeSpawnFrame <frame>`)
+/// and `NEON_SNOWFLAKE_AIM=1` (or `-snowflakeAimAtShip`) do for its snowflake
+/// what the cookie hooks do for the cookie. Debug only.
 enum DebugLaunch {
     static func apply(to app: AppState) {
         let env = ProcessInfo.processInfo.environment
@@ -30,6 +35,13 @@ enum DebugLaunch {
         }
         if let cookieFrame { app.debugCookieSpawnFrame = cookieFrame }
         if env["NEON_COOKIE_AIM"] == "1" || args.contains("-cookieAimAtShip") { app.debugCookieAimAtShip = true }
+        if let holiday = env["NEON_HOLIDAY"].flatMap(Holiday.init(rawValue:)) { app.debugHoliday = holiday }
+        var snowflakeFrame = env["NEON_SNOWFLAKE_FRAME"].flatMap(Int.init)
+        if snowflakeFrame == nil, let i = args.firstIndex(of: "-snowflakeSpawnFrame"), i + 1 < args.count {
+            snowflakeFrame = Int(args[i + 1])
+        }
+        if let snowflakeFrame { app.debugSnowflakeSpawnFrame = snowflakeFrame }
+        if env["NEON_SNOWFLAKE_AIM"] == "1" || args.contains("-snowflakeAimAtShip") { app.debugSnowflakeAimAtShip = true }
         if let best = env["NEON_BEST"].flatMap(Int.init) { app.highScores[.medium] = best }
         if env["NEON_LAST"] == "1" { app.lastMission = LastMission(diff: 0.62, mode: .single) }
         if let name = env["NEON_USER"], !name.isEmpty {

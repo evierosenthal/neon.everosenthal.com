@@ -69,14 +69,17 @@ final class OracleParityTests: XCTestCase {
           skin2: \(js(config.skin2)), trail2: \(js(config.trail2)), flame2: \(js(config.flame2)),
           cookieSpawnFrame: \(config.cookieSpawnFrame.map(String.init) ?? "undefined"),
           cookieAimAtShip: \(config.cookieAimAtShip),
-          questBossHP: \(config.questBossHP.map(String.init) ?? "undefined") }
+          questBossHP: \(config.questBossHP.map(String.init) ?? "undefined"),
+          holiday: \(config.holiday.map { "'\($0.rawValue)'" } ?? "null"),
+          snowflakeSpawnFrame: \(config.snowflakeSpawnFrame.map(String.init) ?? "undefined"),
+          snowflakeAimAtShip: \(config.snowflakeAimAtShip) }
         """
     }
 
     struct OracleFrame: Decodable {
         struct Pos: Decodable { var x, y, vx, vy: Double }
         struct Pt: Decodable { var x, y: Double }
-        struct Quest: Decodable { var level: Int; var phase: String; var collected: Int; var timer: Int; var bossHp: Int? }
+        struct Quest: Decodable { var kind: String; var level: Int; var phase: String; var collected: Int; var timer: Int; var bossHp: Int? }
         struct Boss: Decodable { var x, y, vx, vy: Double; var hp: Int }
         struct Ast: Decodable { var x, y, vx, vy, r: Double; var style: String }
         var p1: Pos?
@@ -90,6 +93,8 @@ final class OracleParityTests: XCTestCase {
         var frame: Int
         var cookieSpawnFrame: Int
         var cookie: Pt?
+        var snowflakeSpawnFrame: Int
+        var snowflake: Pt?
         var quest: Quest?
         var questCookies: [Pt]
         var boss: Boss?
@@ -212,9 +217,18 @@ final class OracleParityTests: XCTestCase {
         case let (a?, b?): if !near(a.x, b.x) || !near(a.y, b.y) { fail("cookie js (\(a.x), \(a.y)) swift (\(b.x), \(b.y))") }
         default: fail("cookie presence js \(o.cookie != nil) swift \(m.cookie != nil)")
         }
+        if o.snowflakeSpawnFrame != m.snowflakeSpawnFrame {
+            fail("snowflakeSpawnFrame js \(o.snowflakeSpawnFrame) swift \(m.snowflakeSpawnFrame)")
+        }
+        switch (o.snowflake, m.snowflake) {
+        case (nil, nil): break
+        case let (a?, b?): if !near(a.x, b.x) || !near(a.y, b.y) { fail("snowflake js (\(a.x), \(a.y)) swift (\(b.x), \(b.y))") }
+        default: fail("snowflake presence js \(o.snowflake != nil) swift \(m.snowflake != nil)")
+        }
         switch (o.quest, m.quest) {
         case (nil, nil): break
         case let (a?, b?):
+            if a.kind != b.kind.rawValue { fail("quest kind js \(a.kind) swift \(b.kind.rawValue)") }
             if a.level != b.level || a.phase != b.phase.rawValue || a.collected != b.collected || a.timer != b.timer || a.bossHp != b.bossHp {
                 fail("quest js \(a.level)/\(a.phase)/\(a.collected)/\(a.timer)/\(String(describing: a.bossHp)) swift \(b.level)/\(b.phase.rawValue)/\(b.collected)/\(b.timer)/\(String(describing: b.bossHp))")
             }
@@ -439,9 +453,11 @@ final class OracleParityTests: XCTestCase {
         return best
     }
 
-    /// preQuestTarget: dodge while waiting, intercept the drifting cookie.
+    /// preQuestTarget: dodge while waiting, intercept the drifting cookie
+    /// (or, in the Christmas scenarios, the drifting snowflake).
     static func preQuestTarget(_ d: GameEngine.DebugPositions, p: ShipPos) -> (x: Double, y: Double) {
         if let c = d.cookie { return safeSpot(d, p: p, wantX: c.x, rowY: c.y, avoidCookies: false) }
+        if let f = d.snowflake { return safeSpot(d, p: p, wantX: f.x, rowY: f.y, avoidCookies: false) }
         return safeSpot(d, p: p, wantX: 400, rowY: 300, avoidCookies: false)
     }
 
@@ -578,6 +594,94 @@ final class OracleParityTests: XCTestCase {
         XCTAssertEqual(delegate.questCompletes, 1, "engineDidCompleteQuest fired once")
         XCTAssertEqual(delegate.questEvents, ["start:1", "levelWon:1", "levelWon:2", "levelWon:3"])
         XCTAssertNil(delegate.gameOverScore, "ship survived the complete path")
+    }
+
+    // MARK: Christmas level (www/tests/xmas-level.jsc.js)
+
+    /// "fail path": an Easy run in Christmas week. The snowflake is aimed at
+    /// the ship, which catches it, then dodges presents and snowflake
+    /// asteroids for the level's 2700 frames -> "TIME'S UP" -> the run resumes.
+    func testXmasLevelFailParity() throws {
+        let delegateRef = RecordingDelegateBox()
+        var framesSinceEnd = 0
+        var sawSnow = false
+        try run(Scenario(name: "xmas level fail", frames: 4200, seed: 8,
+                         input: OracleParityTests.cookieQuestFailSteering,
+                         stopWhen: { positions, delegate in
+                             delegateRef.delegate = delegate
+                             if positions.asteroids.contains(where: { $0.style == .snow }) { sawSnow = true }
+                             if delegate.questEvents.contains("failed:1:xmas") && positions.quest == nil { framesSinceEnd += 1 }
+                             return framesSinceEnd > 60
+                         }) { c in
+            c.initialDifficulty = 0.3
+            c.controlModePreference = .keyboard
+            c.holiday = .xmas
+            c.snowflakeSpawnFrame = 120
+            c.snowflakeAimAtShip = true
+        })
+        let delegate = try XCTUnwrap(delegateRef.delegate)
+        XCTAssertEqual(delegate.questEvents, ["start:1:xmas", "failed:1:xmas"])
+        XCTAssertEqual(delegate.questCompletes, 0)
+        XCTAssertTrue(sawSnow, "snowflake asteroids fell during the level")
+        XCTAssertNil(delegate.gameOverScore, "ship survived the level")
+    }
+
+    /// "win path": a Medium run with the Magnet Muzzle catches 20 presents;
+    /// the run stops when the MERRY CHRISTMAS banner ends.
+    func testXmasLevelWinParity() throws {
+        let delegateRef = RecordingDelegateBox()
+        try run(Scenario(name: "xmas level win", frames: 6000, seed: 2,
+                         input: OracleParityTests.cookieQuestSteering,
+                         stopWhen: { positions, delegate in
+                             delegateRef.delegate = delegate
+                             return delegate.gameOverScore != nil || (delegate.questCompletes == 1 && positions.quest == nil)
+                         }) { c in
+            c.initialDifficulty = 0.62
+            c.controlModePreference = .keyboard
+            c.flame = GearCatalog.flames.first { $0.power == .magnet }
+            c.holiday = .xmas
+            c.snowflakeSpawnFrame = 120
+            c.snowflakeAimAtShip = true
+        })
+        let delegate = try XCTUnwrap(delegateRef.delegate)
+        XCTAssertEqual(delegate.questCompleteKinds, [.xmas], "the Christmas level completed once")
+        XCTAssertEqual(delegate.questEvents, ["start:1:xmas", "levelWon:1:xmas"])
+        XCTAssertNil(delegate.gameOverScore, "ship survived the win path")
+    }
+
+    /// "two doorways": a Hard run in Christmas week. The cookie is caught
+    /// first, so the snowflake (due during the cookie quest's intro) waits,
+    /// 10 s at a time, and arrives once the cookie quest has timed out.
+    func testXmasSnowflakeWaitsForTheCookieQuestParity() throws {
+        let delegateRef = RecordingDelegateBox()
+        try run(Scenario(name: "xmas two doorways", frames: 6000, seed: 8,
+                         input: OracleParityTests.cookieQuestFailSteering,
+                         stopWhen: { positions, delegate in
+                             delegateRef.delegate = delegate
+                             return delegate.questEvents.count >= 3 || delegate.gameOverScore != nil
+                         }) { c in
+            c.initialDifficulty = 1.3
+            c.controlModePreference = .keyboard
+            c.cookieSpawnFrame = 120
+            c.cookieAimAtShip = true
+            c.holiday = .xmas
+            c.snowflakeSpawnFrame = 420
+            c.snowflakeAimAtShip = true
+        })
+        let delegate = try XCTUnwrap(delegateRef.delegate)
+        XCTAssertEqual(delegate.questEvents, ["start:1", "failed:1", "start:1:xmas"])
+        XCTAssertNil(delegate.gameOverScore, "ship survived")
+    }
+
+    /// A Christmas-week Hard run with the stock random scheduling (no hooks):
+    /// the extra spawn-frame draw in reset() and the doorway both line up.
+    func testXmasHolidayRandomScheduleParity() throws {
+        try run(Scenario(name: "xmas random schedule", frames: 1500, seed: 11) { c in
+            c.initialDifficulty = 1.3
+            c.controlModePreference = .keyboard
+            c.holiday = .xmas
+            c.skin = GearCatalog.skin(id: "santa")
+        })
     }
 
     /// Lets a scenario's stopWhen hand the recording delegate back to the test.

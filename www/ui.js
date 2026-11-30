@@ -68,6 +68,11 @@
   var COOKIE_QUEST_KEY = 'neon_nebula_cookie_quest';
   var COOKIE_QUEST_COINS = 1000;
   var SECRET_SKIN_IDS = ['cookie', 'chocochip', 'goldencookie'];
+  // Christmas level (game.js, holiday 'xmas'): same idea — '1' once it has
+  // been finished, its reward and the skin it unlocks (ids shared with iOS).
+  var XMAS_QUEST_KEY = 'neon_nebula_xmas_quest';
+  var XMAS_QUEST_COINS = 500;
+  var XMAS_SKIN_IDS = ['santa'];
 
   var SKINS = [
     { id: 'cyan', name: 'Neon Classic', price: 0, accent: '#22d3ee' },
@@ -136,7 +141,11 @@
       hull: ['#3b2314', '#a0522d', '#7b4a24', '#1f1008'], window: ['#fde68a', '#f59e0b', '#78350f'] },
     { id: 'goldencookie', name: 'Golden Cookie', price: 0, secret: true, accent: '#fbbf24',
       accentGradient: ['#fde68a', '#fbbf24', '#b45309'],
-      hull: ['#b45309', '#fef3c7', '#fcd34d', '#92400e'], window: ['#fffbeb', '#fde68a', '#78350f'] }
+      hull: ['#b45309', '#fef3c7', '#fcd34d', '#92400e'], window: ['#fffbeb', '#fde68a', '#78350f'] },
+    // The Christmas level's prize (quest: 'xmas'): secret like the cookie
+    // skins. shape 'sleigh' swaps the rocket for Santa's sleigh and reindeer
+    // (game.js drawSantaSleigh, santaSleighSvg below).
+    { id: 'santa', name: 'Santa Sleigh', price: 0, secret: true, quest: 'xmas', shape: 'sleigh', accent: '#ef4444' }
   ];
 
   // Thruster trails (Tailor's second rack). 'count: 2' trails burn denser.
@@ -766,11 +775,11 @@
     onDifficultyUpdate: handleDifficultyUpdate,
     onDeath: playDeathSound, // crash boom at the moment of impact, with the explosion
     onHit: playHitSound, // whoosh on hull damage that isn't fatal
-    onQuestComplete: handleQuestComplete, // secret cookie quest finished: coins + skins
+    onQuestComplete: handleQuestComplete, // cookie quest / Christmas level finished: coins + skins
     onQuestEvent: handleQuestEvent // quest start / level won / failed notices
   });
 
-  // --- Secret cookie quest -----------------------------------------------
+  // --- Secret cookie quest and holiday levels ------------------------------
 
   // Small in-game notice at the bottom of the HUD, hidden again after `duration` ms.
   var toastTimer = null;
@@ -787,31 +796,57 @@
     }, duration || 5000);
   }
 
-  function handleQuestEvent(kind, level) {
+  // Which holiday level a run started right now can find. Christmas: the
+  // snowflake drifts by during Christmas week (Dec 18–26, the player's own
+  // clock) — and on any day for lead developers, so it can be tested all
+  // year. Returns 'xmas' or null (game.start's `holiday` option).
+  function activeHoliday(now) {
+    var d = now || new Date();
+    if (d.getMonth() === 11 && d.getDate() >= 18 && d.getDate() <= 26) return 'xmas';
+    return isLeadDeveloper() ? 'xmas' : null;
+  }
+
+  // `quest` is 'cookie' or 'xmas' (the Christmas level).
+  function handleQuestEvent(kind, level, quest) {
+    var xmas = quest === 'xmas';
     if (kind === 'start') {
       setQuestMusic(true);
-      showGameToast('SECRET LEVEL FOUND · THE COOKIE QUEST BEGINS', 4000);
+      showGameToast(xmas ? 'SNOWFLAKE CAUGHT · THE CHRISTMAS LEVEL BEGINS'
+        : 'SECRET LEVEL FOUND · THE COOKIE QUEST BEGINS', 4000);
     } else if (kind === 'failed') {
       setQuestMusic(false);
-      showGameToast('COOKIE QUEST OVER · BACK TO THE NEBULA', 4000);
+      showGameToast(xmas ? 'CHRISTMAS LEVEL OVER · BACK TO THE NEBULA'
+        : 'COOKIE QUEST OVER · BACK TO THE NEBULA', 4000);
     }
     // 'levelWon' is celebrated by the canvas banner (level is unused here)
   }
 
-  // Level 3 cleared: pay out (fire coin powers apply like mission pay),
-  // unlock the three secret skins, remember it, and celebrate.
-  function handleQuestComplete() {
+  // Last level cleared: pay out (fire coin powers apply like mission pay),
+  // unlock the quest's secret skins, remember it, and celebrate. The cookie
+  // quest gives 1000 coins and three skins, the Christmas level 500 coins
+  // and the Santa Sleigh.
+  function handleQuestComplete(quest) {
+    var xmas = quest === 'xmas';
     setQuestMusic(false); // the mission loop returns under the fanfare
-    var earned = applyCoinPowers(COOKIE_QUEST_COINS);
+    var earned = applyCoinPowers(xmas ? XMAS_QUEST_COINS : COOKIE_QUEST_COINS);
     coins += earned;
-    SECRET_SKIN_IDS.forEach(function (id) {
-      if (ownedSkins.indexOf(id) === -1) ownedSkins.push(id);
+    var unlocked = 0;
+    (xmas ? XMAS_SKIN_IDS : SECRET_SKIN_IDS).forEach(function (id) {
+      if (ownedSkins.indexOf(id) === -1) {
+        ownedSkins.push(id);
+        unlocked++;
+      }
     });
     try {
-      localStorage.setItem(COOKIE_QUEST_KEY, '1');
+      localStorage.setItem(xmas ? XMAS_QUEST_KEY : COOKIE_QUEST_KEY, '1');
     } catch (err) { /* storage unavailable — the skins still live in this session's wallet */ }
     saveWallet();
-    showGameToast('SECRET QUEST COMPLETE · +' + formatNumber(earned) + ' COINS · 3 SKINS UNLOCKED', 5000);
+    if (xmas) {
+      showGameToast('MERRY CHRISTMAS · +' + formatNumber(earned) + ' COINS' +
+        (unlocked ? ' · SANTA SLEIGH UNLOCKED' : ''), 5000);
+    } else {
+      showGameToast('SECRET QUEST COMPLETE · +' + formatNumber(earned) + ' COINS · 3 SKINS UNLOCKED', 5000);
+    }
     try {
       newHighSound.currentTime = 0;
       newHighSound.play().catch(function () { /* autoplay blocked */ });
@@ -1681,9 +1716,21 @@
     return !!user && user.role === 'lead_developer';
   }
 
-  // Secret skins stay locked (dev or not) until the cookie quest awards them.
+  // Secret skins stay locked (dev or not) until their quest awards them:
+  // the cookie quest, or the Christmas level for skins with quest 'xmas'.
   function isSecretLocked(skin) {
     return !!skin.secret && ownedSkins.indexOf(skin.id) === -1;
+  }
+
+  // The locked card's label and the hint shown when it is clicked.
+  function secretSkinLabel(skin) {
+    return skin.quest === 'xmas' ? 'SECRET · FINISH THE CHRISTMAS LEVEL' : 'SECRET · FINISH THE COOKIE QUEST';
+  }
+
+  function secretSkinHint(skin) {
+    return skin.quest === 'xmas'
+      ? 'Catch the secret snowflake — it drifts by during Christmas week (Dec 18–26).'
+      : 'Find the secret cookie — it drifts by once a mission reaches Hard difficulty.';
   }
 
   // Fire powers that fatten any coin payout: mission pay and the cookie
@@ -1821,7 +1868,52 @@
       dots + '</svg>';
   }
 
+  // One reindeer for santaSleighSvg, seen from above heading up the card:
+  // center (cx, cy), size s — the same figure game.js's drawReindeer paints.
+  function reindeerSvg(cx, cy, s, redNose) {
+    function n(v) { return Math.round(v * 10) / 10; }
+    var legs = '';
+    var antlers = '';
+    [-1, 1].forEach(function (side) {
+      legs += 'M' + n(cx + side * 0.12 * s) + ' ' + n(cy - 0.2 * s) + ' L' + n(cx + side * 0.3 * s) + ' ' + n(cy - 0.36 * s) +
+        ' M' + n(cx + side * 0.12 * s) + ' ' + n(cy + 0.2 * s) + ' L' + n(cx + side * 0.3 * s) + ' ' + n(cy + 0.4 * s) + ' ';
+      antlers += 'M' + n(cx + side * 0.08 * s) + ' ' + n(cy - 0.56 * s) + ' L' + n(cx + side * 0.28 * s) + ' ' + n(cy - 0.72 * s) +
+        ' M' + n(cx + side * 0.18 * s) + ' ' + n(cy - 0.64 * s) + ' L' + n(cx + side * 0.33 * s) + ' ' + n(cy - 0.58 * s) + ' ';
+    });
+    return '<path d="' + legs + '" stroke="#5b3a1e" stroke-width="' + n(Math.max(1, s * 0.09)) + '" stroke-linecap="round" fill="none"/>' +
+      '<ellipse cx="' + n(cx) + '" cy="' + n(cy) + '" rx="' + n(0.2 * s) + '" ry="' + n(0.4 * s) + '" fill="#8b5a2b"/>' +
+      '<circle cx="' + n(cx) + '" cy="' + n(cy + 0.4 * s) + '" r="' + n(0.07 * s) + '" fill="#f8fafc"/>' +
+      '<path d="' + antlers + '" stroke="#e7cfa3" stroke-width="' + n(Math.max(1, s * 0.07)) + '" stroke-linecap="round" fill="none"/>' +
+      '<circle cx="' + n(cx) + '" cy="' + n(cy - 0.5 * s) + '" r="' + n(0.15 * s) + '" fill="#a9744a"/>' +
+      '<circle cx="' + n(cx) + '" cy="' + n(cy - 0.66 * s) + '" r="' + n(Math.max(1, 0.06 * s)) + '" fill="' + (redNose ? '#ef4444' : '#3f2a1a') + '"/>';
+  }
+
+  // The Santa Sleigh skin's card art: game.js's drawSantaSleigh in the
+  // 40×64 card space (ship center (20, 32), 17 units per ship radius).
+  function santaSleighSvg() {
+    return '<svg viewBox="0 0 40 64">' +
+      '<path d="M14.9 35.4 L13.5 24.9 L20 11.6 L26.5 24.9 L25.1 35.4" stroke="#fbbf24" stroke-width="0.9" fill="none"/>' +
+      reindeerSvg(20, 11.6, 15.3, true) +
+      reindeerSvg(13.5, 24.9, 14.45, false) +
+      reindeerSvg(26.5, 24.9, 14.45, false) +
+      '<path d="M6.7 52.4 L6.7 37.1 Q6.7 32.3 11.5 32 M6.7 40.5 L9.8 40.5 M6.7 48.2 L9.8 48.2 ' +
+      'M33.3 52.4 L33.3 37.1 Q33.3 32.3 28.5 32 M33.3 40.5 L30.2 40.5 M33.3 48.2 L30.2 48.2" ' +
+      'stroke="#fde68a" stroke-width="1.5" stroke-linecap="round" fill="none"/>' +
+      '<path d="M9.8 51 L9.8 38.8 Q9.8 33.4 20 33.4 Q30.2 33.4 30.2 38.8 L30.2 51 Z" fill="#dc2626" stroke="#fbbf24" stroke-width="0.9"/>' +
+      '<circle cx="20" cy="47" r="5.1" fill="#15803d" stroke="#14532d" stroke-width="0.6"/>' +
+      '<circle cx="20" cy="43.2" r="1" fill="#fbbf24"/>' +
+      '<ellipse cx="20" cy="39.1" rx="6.8" ry="4.1" fill="#dc2626" stroke="#fff" stroke-width="0.6"/>' +
+      '<circle cx="13.9" cy="36.1" r="1.4" fill="#166534"/><circle cx="26.1" cy="36.1" r="1.4" fill="#166534"/>' +
+      '<circle cx="20" cy="37.1" r="2.9" fill="#f8fafc"/>' +
+      '<circle cx="20" cy="39.1" r="3.6" fill="#f8fafc"/>' +
+      '<circle cx="20" cy="39.1" r="2.55" fill="#ef4444"/>' +
+      '<circle cx="21.7" cy="40.5" r="1.2" fill="#f8fafc"/>' +
+      '<path d="M16 52.5 Q20 62 24 52.5 Q20 56 16 52.5 Z" fill="#fb923c"/>' +
+      '</svg>';
+  }
+
   function skinSvg(skin) {
+    if (skin.shape === 'sleigh') return santaSleighSvg();
     var hull = skin.hull || ['#94a3b8', '#f1f5f9', '#e2e8f0', '#64748b'];
     var win = (skin.window || ['#e0f2fe', '#67e8f9', '#0e7490'])[1];
     var gradStops = skin.accentGradient || (skin.animated ? ['#f472b6', '#a855f7', '#22d3ee'] : null);
@@ -1857,7 +1949,7 @@
       var status;
       if (skinNow === skin.id) status = '<span class="skin-status">IN USE</span>';
       else if (owned) status = '<span class="skin-status">EQUIP</span>';
-      else if (secretLocked) status = '<span class="skin-status skin-secret">SECRET · FINISH THE COOKIE QUEST</span>';
+      else if (secretLocked) status = '<span class="skin-status skin-secret">' + secretSkinLabel(skin) + '</span>';
       else if (devFree) status = '<span class="skin-status price">' + formatNumber(skin.price) + '</span><span class="skin-status">FREE — DEV</span>';
       else status = '<span class="skin-status price">' + formatNumber(skin.price) + '</span>';
       var lock = secretLocked
@@ -1874,7 +1966,7 @@
   function handleSkinClick(skin) {
     setFormError(el.skinsError, '');
     if (isSecretLocked(skin)) {
-      setFormError(el.skinsError, 'Find the secret cookie — it drifts by once a mission reaches Hard difficulty.');
+      setFormError(el.skinsError, secretSkinHint(skin));
       return;
     }
     if (ownedSkins.indexOf(skin.id) === -1) {
@@ -2079,7 +2171,14 @@
       // Medium runs are never shortcut — there the cookie only ever comes
       // once the run has climbed into Hard difficulty, dev or not.
       cookieSpawnFrame: isLeadDeveloper() && difficulty >= 1.0 && difficulty < 5.0 ? 180 : undefined,
-      cookieAimAtShip: isLeadDeveloper() && difficulty >= 1.0 && difficulty < 5.0
+      cookieAimAtShip: isLeadDeveloper() && difficulty >= 1.0 && difficulty < 5.0,
+      // Holiday level: during Christmas week (and always for lead
+      // developers) a snowflake drifts by 10–30 s into the run. Lead
+      // developers get the same 3-second shortcut for it on EASY and MEDIUM
+      // runs, where the cookie's shortcut above never applies.
+      holiday: activeHoliday(),
+      snowflakeSpawnFrame: isLeadDeveloper() && difficulty < 1.0 ? 180 : undefined,
+      snowflakeAimAtShip: isLeadDeveloper() && difficulty < 1.0
     });
   }
 

@@ -131,14 +131,22 @@ final class AppState {
     @ObservationIgnored var pendingHUDScore: Int? = nil
     @ObservationIgnored var pendingHUDHealth: Int? = nil
     @ObservationIgnored var pendingGameOver: Int? = nil
-    /// Secret cookie quest completed this tick (applied in `flushTick()`).
-    @ObservationIgnored var pendingQuestComplete = false
+    /// Secret level (cookie quest or Christmas level) completed this tick
+    /// (applied in `flushTick()`).
+    @ObservationIgnored var pendingQuestComplete: QuestKind? = nil
     /// Hides the quest toast after its delay.
     @ObservationIgnored var questToastTask: Task<Void, Never>? = nil
     /// Debug/QA hooks for the cookie quest (DebugLaunch): a fixed spawn frame
     /// and a cookie aimed at the ship, passed into every `GameConfig`.
     @ObservationIgnored var debugCookieSpawnFrame: Int? = nil
     @ObservationIgnored var debugCookieAimAtShip = false
+    /// The same for the Christmas level's snowflake, plus a way to switch
+    /// the holiday on outside Christmas week.
+    @ObservationIgnored var debugSnowflakeSpawnFrame: Int? = nil
+    @ObservationIgnored var debugSnowflakeAimAtShip = false
+    @ObservationIgnored var debugHoliday: Holiday? = nil
+    /// "Now" for the holiday calendar (tests pin it to a date).
+    @ObservationIgnored var holidayClock: () -> Date = { Date() }
     /// The canvas's current size while it is on screen (nil when unmounted).
     @ObservationIgnored var canvasSize: WorldSize? = nil
 

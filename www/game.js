@@ -117,6 +117,23 @@
       lit: 'rgba(212, 163, 115, 0.18)',
       blobCrater: '#120803',
       blobRim: 'rgba(212, 163, 115, 0.3)'
+    },
+    snow: { // the Christmas level's snowflake asteroids: icy blues (drawSnowAsteroid paints them itself)
+      gradient: ['#f0f9ff', '#bae6fd', '#38bdf8'],
+      craterFill: 'rgba(14, 116, 144, 0.5)',
+      craterRim: 'rgba(240, 249, 255, 0.5)',
+      speckle: 'rgba(240, 249, 255, 0.4)',
+      glow: 'rgba(125, 211, 252, 0.6)',
+      base: '#bae6fd',
+      outline: '#38bdf8',
+      facet: 'rgba(240, 249, 255, 0.5)',
+      facetSoft: 'rgba(240, 249, 255, 0.25)',
+      hole: '#0e7490',
+      blobBase: '#bae6fd',
+      blobOutline: '#38bdf8',
+      lit: 'rgba(240, 249, 255, 0.4)',
+      blobCrater: '#0e7490',
+      blobRim: 'rgba(240, 249, 255, 0.5)'
     }
   };
   var STAR_COUNT = 50;
@@ -187,6 +204,36 @@
     return COOKIE_CHIP_LAYOUTS[h % COOKIE_CHIP_LAYOUTS.length];
   }
 
+  // --- Holiday levels: Christmas --------------------------------------------
+  // While a run is started with `holiday: 'xmas'` (ui.js decides: Christmas
+  // week for players, any day for lead developers) a lone snowflake drifts
+  // across the screen once. Catching it starts a one-level side quest that
+  // runs on the cookie quest's machinery (state.quest with kind 'xmas'):
+  // catch the falling presents before the clock runs out while snowflake
+  // asteroids rain down. Same fields as QUEST_LEVELS; `rain` is the present
+  // chance and `burnt` the snowflake-asteroid chance per play frame.
+  var XMAS_LEVELS = [
+    { name: 'SNOWFALL', duration: 2700, goal: 20, rain: 0.05, burnt: 0.04, asteroids: 0,
+      hint: 'CATCH 20 PRESENTS · DODGE THE SNOWFLAKES' }
+  ];
+  var SNOW_COLOR = '#bae6fd'; // snowflake asteroids: debris, rings
+  var SNOW_WHITE = '#f0f9ff'; // crystals, Christmas banners
+  var SNOW_GLOW = '#38bdf8';
+  // Wrapping paper as [box, bow outline, ribbon]; each present picks one
+  // from its id (presentLook). Nothing is random at draw time.
+  var PRESENT_LOOKS = [
+    ['#ef4444', '#991b1b', '#fde68a'],
+    ['#22c55e', '#166534', '#fecaca'],
+    ['#3b82f6', '#1e40af', '#fde68a'],
+    ['#f8fafc', '#94a3b8', '#ef4444']
+  ];
+
+  function presentLook(id) {
+    var h = 0;
+    for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) & 0xffff;
+    return PRESENT_LOOKS[h % PRESENT_LOOKS.length];
+  }
+
   var MOVE_KEYS = [
     'w', 'a', 's', 'd', 'W', 'A', 'S', 'D', 'KeyW', 'KeyA', 'KeyS', 'KeyD',
     'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'Up', 'Left', 'Down', 'Right'
@@ -210,10 +257,12 @@
       onDifficultyUpdate: (callbacks && callbacks.onDifficultyUpdate) || function () {},
       onDeath: (callbacks && callbacks.onDeath) || function () {},
       onHit: (callbacks && callbacks.onHit) || function () {}, // asteroid hit that hurts but doesn't kill
-      // Secret cookie quest: fired once when level 3 is won (start of the
+      // Secret quests: fired once when the last level is won (start of the
       // 'complete' banner) — ui.js pays the coins and unlocks the skins.
+      // (quest) with quest 'cookie' | 'xmas'.
       onQuestComplete: (callbacks && callbacks.onQuestComplete) || function () {},
-      // (kind, level) with kind 'start' | 'levelWon' | 'failed'
+      // (kind, level, quest) with kind 'start' | 'levelWon' | 'failed' and
+      // quest 'cookie' | 'xmas'
       onQuestEvent: (callbacks && callbacks.onQuestEvent) || function () {}
     };
 
@@ -235,7 +284,15 @@
       //    scripted run can reach the quest's ending (no randoms involved).
       cookieSpawnFrame: undefined,
       cookieAimAtShip: false,
-      questBossHP: undefined
+      questBossHP: undefined,
+      // Holiday levels: 'xmas' lets the secret snowflake drift by (null: no
+      // holiday, nothing extra is drawn from Math.random()). The two hooks
+      // work like the cookie's (www/tests/xmas-level.jsc.js):
+      //  snowflakeSpawnFrame — replaces the spawn-frame draw in reset();
+      //  snowflakeAimAtShip — spawns the snowflake at the player's y.
+      holiday: null,
+      snowflakeSpawnFrame: undefined,
+      snowflakeAimAtShip: false
     };
 
     // --- Online play ----------------------------------------------------------
@@ -590,6 +647,40 @@
       };
     }
 
+    // --- Christmas level factories (same parity contract) ---------------------
+
+    // The lone snowflake that drifts across a run while config.holiday is
+    // 'xmas'. Randoms, in order (the drifting cookie's): 1 side, 2 y (drawn
+    // and ignored with snowflakeAimAtShip), 3 wobble phase.
+    function createDriftingSnowflake(width, height) {
+      var fromLeft = Math.random() < 0.5;                // 1: side
+      var y = height * (0.2 + Math.random() * 0.6);      // 2: y
+      if (config.snowflakeAimAtShip) y = state.player.y; // test hook (random above still consumed)
+      var wobble = Math.random() * Math.PI * 2;          // 3: wobble phase
+      return {
+        id: 'secret_snowflake',
+        x: fromLeft ? -30 : width + 30,
+        y: y,
+        vx: fromLeft ? 2.4 : -2.4,
+        radius: 14,
+        wobble: wobble,
+        rotation: 0,
+        spin: 0.02,
+        type: 'snowflake'
+      };
+    }
+
+    // Snowflake asteroid: the Christmas level's hazard. A burnt cookie in
+    // everything but looks (style/tint 'snow', icy debris), so every
+    // asteroid rule applies and the randoms are createBurntCookie's 17.
+    function createSnowAsteroid(width, height) {
+      var a = createBurntCookie(width, height);
+      a.color = SNOW_COLOR;
+      a.style = 'snow';
+      a.tint = 'snow';
+      return a;
+    }
+
     // The quest's W orb: appears low on the screen (away from the Giant
     // Cookie's lair at the top) and drifts like the mission's opening orb.
     // Randoms, in order: 1 vx, 2 vy, 3 id (randomId).
@@ -749,7 +840,10 @@
         frame: 0,             // update() calls so far this run
         cookieSpawnFrame: -1, // frame the drifting cookie appears on (-1: never)
         cookie: null,         // the drifting cookie while it is on screen
-        quest: null           // active quest, see startQuest()
+        quest: null,          // active quest, see startQuest()
+        // Holiday levels (see XMAS_LEVELS)
+        snowflakeSpawnFrame: -1, // frame the drifting snowflake appears on (-1: never)
+        snowflake: null          // the drifting snowflake while it is on screen
       };
 
       mousePos = { x: w / 2, y: h / 2 };
@@ -800,6 +894,18 @@
         state.cookieSpawnFrame = 1200 + Math.floor(Math.random() * 2401); // 20–60 s in
       } else {
         state.cookieSpawnFrame = -2; // Easy / Medium: scheduled when the run reaches Hard difficulty
+      }
+
+      // Christmas level: any local run (every difficulty, never online)
+      // started with holiday 'xmas'. One Math.random() here, AFTER the
+      // cookie's, and only then — a run without the holiday draws exactly
+      // what it always did.
+      if (config.holiday === 'xmas' && !config.online) {
+        if (typeof config.snowflakeSpawnFrame === 'number') {
+          state.snowflakeSpawnFrame = config.snowflakeSpawnFrame; // test hook: no random consumed
+        } else {
+          state.snowflakeSpawnFrame = 600 + Math.floor(Math.random() * 1201); // 10–30 s in
+        }
       }
 
       keysPressed = {};
@@ -1405,11 +1511,11 @@
         }
 
         // Remove off-screen asteroids (burnt cookies from the cookie quest
-        // pay nothing for leaving)
+        // and the Christmas level's snowflakes pay nothing for leaving)
         if (asteroid.x < -100 || asteroid.x > canvas.width + 100 ||
             asteroid.y < -100 || asteroid.y > canvas.height + 100) {
           state.asteroids.splice(i, 1);
-          if (asteroid.style !== 'burnt') {
+          if (asteroid.style !== 'burnt' && asteroid.style !== 'snow') {
             state.score += 10;
             handlers.onScoreUpdate(state.score);
           }
@@ -1519,7 +1625,7 @@
         if (Math.sqrt(dx * dx + dy * dy) < c.radius + p.radius + 8) {
           var cx = c.x;
           var cy = c.y;
-          startQuest();
+          startQuest('cookie');
           addFloatingText(cx, cy, 'SECRET LEVEL!', COOKIE_GOLD, 1.6);
           shake = 8;
           return;
@@ -1531,10 +1637,48 @@
       }
     }
 
-    // Catching the cookie: wipe the field — every asteroid bursts into 6 of
-    // its own-colored particles (createParticle, asteroid array order), then
-    // asteroids, orbs and treats are cleared — and level 1's intro begins.
-    function startQuest() {
+    // The drifting snowflake (Christmas level): the cookie's twin. Appears on
+    // state.snowflakeSpawnFrame, wobbles across the screen and starts the
+    // Christmas level when a ship touches it. Runs right after
+    // updateDriftingCookie() (skipped on the frame the cookie is caught).
+    // Randoms: the factory's three on the spawn frame; on a catch,
+    // startQuest()'s bursts and then the "MERRY CHRISTMAS!" text id.
+    function updateDriftingSnowflake() {
+      if (state.frame === state.snowflakeSpawnFrame && !state.snowflake) {
+        state.snowflake = createDriftingSnowflake(canvas.width, canvas.height);
+      }
+      var c = state.snowflake;
+      if (!c) return;
+      c.x += c.vx;
+      c.y += Math.sin(state.frame / 25 + c.wobble) * 0.7;
+      c.rotation += c.spin;
+      var ships = [state.player, state.player2];
+      for (var k = 0; k < ships.length; k++) {
+        var p = ships[k];
+        if (!p) continue;
+        var dx = p.x - c.x;
+        var dy = p.y - c.y;
+        if (Math.sqrt(dx * dx + dy * dy) < c.radius + p.radius + 8) {
+          var cx = c.x;
+          var cy = c.y;
+          startQuest('xmas');
+          addFloatingText(cx, cy, 'MERRY CHRISTMAS!', SNOW_WHITE, 1.6);
+          shake = 8;
+          return;
+        }
+      }
+      // Gone once it is 60 px past the far edge
+      if ((c.vx > 0 && c.x > canvas.width + 60) || (c.vx < 0 && c.x < -60)) {
+        state.snowflake = null;
+      }
+    }
+
+    // Catching a doorway (`kind` 'cookie' or 'xmas'): wipe the field — every
+    // asteroid bursts into 6 of its own-colored particles (createParticle,
+    // asteroid array order), then asteroids, orbs and treats are cleared —
+    // and level 1's intro begins. The other doorway, if it is on screen,
+    // leaves and comes back 10 s later (no randoms).
+    function startQuest(kind) {
       for (var i = 0; i < state.asteroids.length; i++) {
         var a = state.asteroids[i];
         for (var n = 0; n < 6; n++) state.particles.push(createParticle(a.x, a.y, a.color));
@@ -1542,23 +1686,38 @@
       state.asteroids = [];
       state.powerUps = [];
       state.collectibles = [];
+      if (kind === 'xmas' && state.cookie) state.cookieSpawnFrame = state.frame + 600;
+      if (kind !== 'xmas' && state.snowflake) state.snowflakeSpawnFrame = state.frame + 600;
       state.cookie = null;
+      state.snowflake = null;
       state.quest = {
+        kind: kind === 'xmas' ? 'xmas' : 'cookie',
         level: 1,
         phase: 'intro',   // 'intro' | 'play' | 'won' | 'complete' | 'failed'
         phaseTimer: 120,  // frames left in a banner phase
         timer: 0,         // play frames elapsed in this level
-        goal: QUEST_LEVELS[0].goal,
+        goal: (kind === 'xmas' ? XMAS_LEVELS : QUEST_LEVELS)[0].goal,
         collected: 0,
-        cookies: [],      // the raining quest cookies
+        cookies: [],      // the raining quest cookies (presents in the Christmas level)
         boss: null,       // the Giant Cookie (level 3 only)
         suns: []          // the lethal little suns (level 3 only)
       };
-      handlers.onQuestEvent('start', 1);
+      handlers.onQuestEvent('start', 1, state.quest.kind);
+    }
+
+    // The running quest's level list: the cookie quest's three levels or the
+    // Christmas level's one.
+    function questLevels() {
+      return state.quest.kind === 'xmas' ? XMAS_LEVELS : QUEST_LEVELS;
     }
 
     function questLevelDef() {
-      return QUEST_LEVELS[state.quest.level - 1];
+      return questLevels()[state.quest.level - 1];
+    }
+
+    // The Giant Cookie's level: the cookie quest's third.
+    function questIsBossLevel() {
+      return state.quest.kind === 'cookie' && state.quest.level === 3;
     }
 
     // intro -> play: level 3 gets its boss (no randoms) and then its
@@ -1569,7 +1728,7 @@
       var q = state.quest;
       q.phase = 'play';
       q.timer = 0;
-      if (q.level === 3) {
+      if (questIsBossLevel()) {
         q.boss = {
           x: canvas.width / 2,
           y: canvas.height * 0.28,
@@ -1603,7 +1762,7 @@
       q.phaseTimer = 120;
       q.boss = null;
       q.suns = [];
-      handlers.onQuestEvent('levelWon', q.level);
+      handlers.onQuestEvent('levelWon', q.level, q.kind);
     }
 
     function questFailed() {
@@ -1612,7 +1771,7 @@
       q.phaseTimer = 120;
       q.boss = null;
       q.suns = [];
-      handlers.onQuestEvent('failed', q.level);
+      handlers.onQuestEvent('failed', q.level, q.kind);
     }
 
     // Phase machine + per-frame spawn rolls + boss motion. Runs in
@@ -1629,9 +1788,14 @@
     // on level 3 every 450th play frame with the ship unarmed and no W orb
     // waiting, the re-supply orb's 3 draws. Banner phases and the intro draw
     // nothing.
+    // (The Christmas level rolls presents with `rain` and snowflake asteroids
+    // with `burnt`, through the same factories' draws.) A doorway that falls
+    // due while a quest is running waits: it is pushed back 10 s at a time.
     function updateQuest() {
       var q = state.quest;
       var def = questLevelDef();
+      if (state.cookieSpawnFrame === state.frame) state.cookieSpawnFrame += 600;
+      if (state.snowflakeSpawnFrame === state.frame) state.snowflakeSpawnFrame += 600;
       if (q.phase === 'intro') {
         q.phaseTimer--;
         if (q.phaseTimer <= 0) beginQuestPlay();
@@ -1644,7 +1808,9 @@
           q.cookies.push(createQuestCookie(canvas.width));
         }
         if (def.burnt > 0 && Math.random() < def.burnt) {
-          state.asteroids.push(createBurntCookie(canvas.width, canvas.height));
+          state.asteroids.push(q.kind === 'xmas'
+            ? createSnowAsteroid(canvas.width, canvas.height)
+            : createBurntCookie(canvas.width, canvas.height));
         }
         var b = q.boss;
         if (b) {
@@ -1676,7 +1842,7 @@
             }
           }
         }
-        if (q.level === 3 && q.timer % QUEST_WEAPON_RESUPPLY === 0 &&
+        if (questIsBossLevel() && q.timer % QUEST_WEAPON_RESUPPLY === 0 &&
             state.activeEffects.weaponUpgrade <= 0 && !hasWeaponOrbWaiting()) {
           state.powerUps.push(createQuestWeaponOrb(canvas.width, canvas.height));
         }
@@ -1687,18 +1853,18 @@
       q.phaseTimer--;
       if (q.phaseTimer > 0) return;
       if (q.phase === 'won') {
-        if (q.level < 3) {
+        if (q.level < questLevels().length) {
           q.level++;
           q.phase = 'intro';
           q.phaseTimer = 120;
           q.timer = 0;
-          q.goal = QUEST_LEVELS[q.level - 1].goal;
+          q.goal = questLevels()[q.level - 1].goal;
           q.collected = 0;
           q.cookies = [];
         } else {
           q.phase = 'complete';
           q.phaseTimer = 180;
-          handlers.onQuestComplete();
+          handlers.onQuestComplete(q.kind);
         }
       } else {
         state.quest = null; // 'complete' or 'failed': back to the nebula
@@ -1736,7 +1902,7 @@
             q.collected++;
             handlers.onScoreUpdate(state.score);
             addFloatingText(c.x, c.y, '+50', COOKIE_GOLD, 0.95);
-            createShockwaveRing(c.x, c.y, COOKIE_COLOR, 6);
+            createShockwaveRing(c.x, c.y, q.kind === 'xmas' ? SNOW_COLOR : COOKIE_COLOR, 6);
             if (q.collected % QUEST_HEAL_EVERY === 0) {
               // Every 5th cookie patches the hull
               state.health = Math.min(100, state.health + QUEST_HEAL_AMOUNT);
@@ -1744,7 +1910,7 @@
               addFloatingText(c.x, c.y - 22, '+' + QUEST_HEAL_AMOUNT + '% HULL', '#22c55e', 1.05);
             }
             q.cookies.splice(i, 1);
-            if (q.collected >= q.goal && q.level < 3) questLevelWon();
+            if (q.collected >= q.goal && !questIsBossLevel()) questLevelWon();
             break;
           }
         }
@@ -1990,6 +2156,7 @@
       } else {
         updateSpawns();
         updateDriftingCookie(); // the secret cookie: spawn on its frame, drift, catch
+        if (!state.quest) updateDriftingSnowflake(); // the Christmas snowflake, likewise
       }
 
       // Update Projectiles
@@ -2461,6 +2628,277 @@
       ctx.restore();
     }
 
+    // --- Christmas level: drawing (no Math.random() anywhere here) -----------
+
+    // A six-armed snow crystal of radius R as one path to stroke: every arm
+    // carries two pairs of side branches (45% and 72% of the way out, 60°
+    // off the arm).
+    function traceSnowCrystal(R) {
+      ctx.beginPath();
+      for (var i = 0; i < 6; i++) {
+        var a = i * Math.PI / 3;
+        var ux = Math.cos(a);
+        var uy = Math.sin(a);
+        ctx.moveTo(0, 0);
+        ctx.lineTo(ux * R, uy * R);
+        for (var b = 0; b < 2; b++) {
+          var at = b === 0 ? 0.45 : 0.72;
+          var len = (b === 0 ? 0.3 : 0.2) * R;
+          for (var s = -1; s <= 1; s += 2) {
+            var ba = a + s * Math.PI / 3;
+            ctx.moveTo(ux * R * at, uy * R * at);
+            ctx.lineTo(ux * R * at + Math.cos(ba) * len, uy * R * at + Math.sin(ba) * len);
+          }
+        }
+      }
+    }
+
+    // Snowflake asteroid (the Christmas level's hazard): a frosty disc the
+    // size of its hitbox with a white crystal on top.
+    function drawSnowAsteroid(a) {
+      var R = a.radius;
+      var P = ASTEROID_PALETTES.snow;
+      ctx.beginPath();
+      ctx.arc(0, 0, R, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+      ctx.shadowBlur = 12;
+      ctx.shadowColor = P.glow;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      traceSnowCrystal(R * 0.92);
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = SNOW_WHITE;
+      ctx.lineWidth = Math.max(2, R * 0.14);
+      ctx.shadowBlur = 8;
+      ctx.shadowColor = SNOW_GLOW;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.beginPath();
+      ctx.arc(0, 0, R * 0.14, 0, Math.PI * 2);
+      ctx.fillStyle = SNOW_COLOR;
+      ctx.fill();
+    }
+
+    // The drifting snowflake (the Christmas level's doorway): a bright
+    // crystal inside a softly pulsing halo, so it reads as "catch me".
+    function drawDriftingSnowflake(s) {
+      var pulse = 0.5 + 0.5 * Math.sin(state.frame / 12);
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.beginPath();
+      ctx.arc(0, 0, s.radius + 5 + pulse * 3, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.18)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(240, 249, 255, 0.6)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.rotate(s.rotation);
+      traceSnowCrystal(s.radius);
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = SNOW_WHITE;
+      ctx.lineWidth = 2.4;
+      ctx.shadowBlur = 16;
+      ctx.shadowColor = SNOW_GLOW;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // A falling present (the Christmas level's quest cookie), in local
+    // coordinates: a wrapped box seen from above with a ribbon cross and a
+    // bow. The wrapping comes from the id (presentLook).
+    function drawPresent(c) {
+      var look = presentLook(c.id);
+      var h = c.radius * 0.85;
+      ctx.save();
+      ctx.rotate(c.rotation);
+      ctx.fillStyle = look[0];
+      ctx.shadowBlur = 12;
+      ctx.shadowColor = look[0];
+      ctx.fillRect(-h, -h, h * 2, h * 2);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = look[2]; // ribbon cross
+      ctx.fillRect(-h * 0.2, -h, h * 0.4, h * 2);
+      ctx.fillRect(-h, -h * 0.2, h * 2, h * 0.4);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(-h, -h, h * 2, h * 2);
+      // bow: two loops and a knot
+      ctx.strokeStyle = look[1];
+      ctx.lineWidth = 1;
+      for (var side = -1; side <= 1; side += 2) {
+        ctx.beginPath();
+        ctx.ellipse(side * h * 0.4, -h * 0.12, h * 0.32, h * 0.2, side * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, h * 0.17, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // One reindeer seen from above, heading up the screen: center (x, y),
+    // size s (nose to tail is about 1.1 s). Rudolph's nose glows red.
+    function drawReindeer(x, y, s, redNose) {
+      var side;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#5b3a1e'; // legs
+      ctx.lineWidth = Math.max(1, s * 0.09);
+      ctx.beginPath();
+      for (side = -1; side <= 1; side += 2) {
+        ctx.moveTo(x + side * 0.12 * s, y - 0.2 * s);
+        ctx.lineTo(x + side * 0.3 * s, y - 0.36 * s);
+        ctx.moveTo(x + side * 0.12 * s, y + 0.2 * s);
+        ctx.lineTo(x + side * 0.3 * s, y + 0.4 * s);
+      }
+      ctx.stroke();
+      ctx.beginPath(); // body
+      ctx.ellipse(x, y, 0.2 * s, 0.4 * s, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#8b5a2b';
+      ctx.fill();
+      ctx.beginPath(); // tail
+      ctx.arc(x, y + 0.4 * s, 0.07 * s, 0, Math.PI * 2);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      ctx.strokeStyle = '#e7cfa3'; // antlers
+      ctx.lineWidth = Math.max(1, s * 0.07);
+      ctx.beginPath();
+      for (side = -1; side <= 1; side += 2) {
+        ctx.moveTo(x + side * 0.08 * s, y - 0.56 * s);
+        ctx.lineTo(x + side * 0.28 * s, y - 0.72 * s);
+        ctx.moveTo(x + side * 0.18 * s, y - 0.64 * s);
+        ctx.lineTo(x + side * 0.33 * s, y - 0.58 * s);
+      }
+      ctx.stroke();
+      ctx.beginPath(); // head
+      ctx.arc(x, y - 0.5 * s, 0.15 * s, 0, Math.PI * 2);
+      ctx.fillStyle = '#a9744a';
+      ctx.fill();
+      ctx.beginPath(); // nose
+      ctx.arc(x, y - 0.66 * s, 0.06 * s, 0, Math.PI * 2);
+      if (redNose) {
+        ctx.fillStyle = '#ef4444';
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#ef4444';
+      } else {
+        ctx.fillStyle = '#3f2a1a';
+      }
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    // The Santa Sleigh skin's body, drawn in place of the rocket (local ship
+    // coordinates, R = ship radius, heading up): Rudolph out front, a pair of
+    // reindeer behind him, gold reins, and Santa in a red sleigh with the
+    // sack of presents at the back. The exhaust still fires from the tail.
+    function drawSantaSleigh(R, accent) {
+      var side;
+      ctx.save();
+      ctx.lineCap = 'round';
+
+      // Reins: sleigh → the pair → Rudolph
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = Math.max(0.8, R * 0.05);
+      ctx.beginPath();
+      for (side = -1; side <= 1; side += 2) {
+        ctx.moveTo(side * R * 0.3, R * 0.2);
+        ctx.lineTo(side * R * 0.38, -R * 0.42);
+        ctx.lineTo(0, -R * 1.2);
+      }
+      ctx.stroke();
+
+      drawReindeer(0, -R * 1.2, R * 0.9, true);
+      drawReindeer(-R * 0.38, -R * 0.42, R * 0.85, false);
+      drawReindeer(R * 0.38, -R * 0.42, R * 0.85, false);
+
+      // Runners with a curled front and two struts each
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = Math.max(1.2, R * 0.09);
+      ctx.beginPath();
+      for (side = -1; side <= 1; side += 2) {
+        ctx.moveTo(side * R * 0.78, R * 1.2);
+        ctx.lineTo(side * R * 0.78, R * 0.3);
+        ctx.quadraticCurveTo(side * R * 0.78, R * 0.02, side * R * 0.5, 0);
+        ctx.moveTo(side * R * 0.78, R * 0.5);
+        ctx.lineTo(side * R * 0.6, R * 0.5);
+        ctx.moveTo(side * R * 0.78, R * 0.95);
+        ctx.lineTo(side * R * 0.6, R * 0.95);
+      }
+      ctx.stroke();
+
+      // Sleigh body
+      var body = ctx.createLinearGradient(-R * 0.6, 0, R * 0.6, 0);
+      body.addColorStop(0, '#7f1d1d');
+      body.addColorStop(0.35, '#ef4444');
+      body.addColorStop(0.65, '#dc2626');
+      body.addColorStop(1, '#7f1d1d');
+      ctx.beginPath();
+      ctx.moveTo(-R * 0.6, R * 1.12);
+      ctx.lineTo(-R * 0.6, R * 0.4);
+      ctx.quadraticCurveTo(-R * 0.6, R * 0.08, 0, R * 0.08);
+      ctx.quadraticCurveTo(R * 0.6, R * 0.08, R * 0.6, R * 0.4);
+      ctx.lineTo(R * 0.6, R * 1.12);
+      ctx.closePath();
+      ctx.fillStyle = body;
+      ctx.shadowBlur = 14;
+      ctx.shadowColor = accent;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+
+      // Sack of presents at the back, tied with gold
+      ctx.beginPath();
+      ctx.arc(0, R * 0.88, R * 0.3, 0, Math.PI * 2);
+      ctx.fillStyle = '#15803d';
+      ctx.fill();
+      ctx.strokeStyle = '#14532d';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, R * 0.66, R * 0.06, 0, Math.PI * 2);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fill();
+
+      // Santa from above: red shoulders, green mittens on the reins, white
+      // beard poking out in front, and the hat (white brim, red top, pom-pom)
+      ctx.beginPath();
+      ctx.ellipse(0, R * 0.42, R * 0.4, R * 0.24, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#dc2626';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = '#166534';
+      for (side = -1; side <= 1; side += 2) {
+        ctx.beginPath();
+        ctx.arc(side * R * 0.36, R * 0.24, R * 0.08, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(0, R * 0.3, R * 0.17, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, R * 0.42, R * 0.21, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, R * 0.42, R * 0.15, 0, Math.PI * 2);
+      ctx.fillStyle = '#ef4444';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(R * 0.1, R * 0.5, R * 0.07, 0, Math.PI * 2);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      ctx.restore();
+    }
+
     function drawAsteroids() {
       state.asteroids.forEach(function (a) {
         ctx.save();
@@ -2470,6 +2908,7 @@
         if (a.style === 'faceted') drawFacetedAsteroid(a);
         else if (a.style === 'blobby') drawBlobbyAsteroid(a);
         else if (a.style === 'burnt') drawBurntCookie(a);
+        else if (a.style === 'snow') drawSnowAsteroid(a);
         else drawRockyAsteroid(a);
         ctx.restore();
       });
@@ -2632,8 +3071,9 @@
       ctx.restore();
     }
 
-    // Drifting cookie, raining quest cookies, the boss and its suns — drawn
-    // after the asteroids and before the ships.
+    // Drifting cookie and snowflake, raining quest cookies (presents in the
+    // Christmas level), the boss and its suns — drawn after the asteroids
+    // and before the ships.
     function drawCookies() {
       if (state.cookie) {
         ctx.save();
@@ -2641,11 +3081,14 @@
         drawCookieDisc(state.cookie.radius, state.cookie.rotation, cookieChipLayout(state.cookie.id));
         ctx.restore();
       }
+      if (state.snowflake) drawDriftingSnowflake(state.snowflake);
       if (!state.quest) return;
+      var xmas = state.quest.kind === 'xmas';
       state.quest.cookies.forEach(function (c) {
         ctx.save();
         ctx.translate(c.x, c.y);
-        drawCookieDisc(c.radius, c.rotation, cookieChipLayout(c.id));
+        if (xmas) drawPresent(c);
+        else drawCookieDisc(c.radius, c.rotation, cookieChipLayout(c.id));
         ctx.restore();
       });
       if (state.quest.boss) drawQuestBoss(state.quest.boss);
@@ -2664,27 +3107,37 @@
     function drawQuestOverlay() {
       var q = state.quest;
       if (!q) return;
-      var def = QUEST_LEVELS[q.level - 1];
+      var def = questLevelDef();
+      var xmas = q.kind === 'xmas';
+      // The cookie quest is gold; the Christmas level is icy white and blue.
+      var titleColor = xmas ? SNOW_WHITE : COOKIE_GOLD;
+      var textColor = xmas ? SNOW_COLOR : '#fde68a';
+      var glowColor = xmas ? SNOW_GLOW : COOKIE_GOLD;
       var cx = canvas.width / 2;
       ctx.save();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
-      var progress = q.level === 3
-        ? 'GIANT COOKIE ' + (q.boss ? (q.boss.maxHp - q.boss.hp) + '/' + q.boss.maxHp : QUEST_BOSS_HP + '/' + QUEST_BOSS_HP)
-        : q.collected + '/' + q.goal + ' COOKIES';
+      var status;
+      if (xmas) {
+        status = 'CHRISTMAS LEVEL · ' + def.name + ' · ' + q.collected + '/' + q.goal + ' PRESENTS';
+      } else {
+        var progress = q.level === 3
+          ? 'GIANT COOKIE ' + (q.boss ? (q.boss.maxHp - q.boss.hp) + '/' + q.boss.maxHp : QUEST_BOSS_HP + '/' + QUEST_BOSS_HP)
+          : q.collected + '/' + q.goal + ' COOKIES';
+        status = 'SECRET LEVEL ' + q.level + '/3 · ' + def.name + ' · ' + progress;
+      }
       ctx.font = '12px monospace';
-      ctx.fillStyle = '#fde68a';
+      ctx.fillStyle = textColor;
       ctx.shadowBlur = 10;
-      ctx.shadowColor = COOKIE_GOLD;
-      ctx.fillText('SECRET LEVEL ' + q.level + '/3 · ' + def.name + ' · ' + progress + ' · ' +
-        formatClock(def.duration - q.timer), cx, 120);
+      ctx.shadowColor = glowColor;
+      ctx.fillText(status + ' · ' + formatClock(def.duration - q.timer), cx, 120);
 
       var title = null;
       var sub = null;
       var total = 0;
       if (q.phase === 'intro') {
-        title = 'SECRET LEVEL ' + q.level;
+        title = xmas ? 'CHRISTMAS LEVEL' : 'SECRET LEVEL ' + q.level;
         sub = def.name + ' · ' + def.hint;
         total = 120;
       } else if (q.phase === 'won') {
@@ -2695,8 +3148,8 @@
         sub = 'BACK TO THE NEBULA';
         total = 120;
       } else if (q.phase === 'complete') {
-        title = 'COOKIE QUEST COMPLETE!';
-        sub = '+1000 COINS · 3 SECRET SKINS UNLOCKED';
+        title = xmas ? 'MERRY CHRISTMAS!' : 'COOKIE QUEST COMPLETE!';
+        sub = xmas ? '+500 COINS · SANTA SLEIGH UNLOCKED' : '+1000 COINS · 3 SECRET SKINS UNLOCKED';
         total = 180;
       }
       if (title) {
@@ -2704,13 +3157,13 @@
         var alpha = Math.max(0, Math.min(1, (total - q.phaseTimer) / 15, q.phaseTimer / 20));
         ctx.globalAlpha = alpha;
         ctx.font = '900 34px sans-serif';
-        ctx.fillStyle = COOKIE_GOLD;
+        ctx.fillStyle = titleColor;
         ctx.shadowBlur = 24;
-        ctx.shadowColor = COOKIE_GOLD;
+        ctx.shadowColor = glowColor;
         ctx.fillText(title, cx, canvas.height / 2 - 30);
         if (sub) {
           ctx.font = 'bold 14px monospace';
-          ctx.fillStyle = '#fde68a';
+          ctx.fillStyle = textColor;
           ctx.shadowBlur = 10;
           ctx.fillText(sub, cx, canvas.height / 2 + 10);
         }
@@ -2884,94 +3337,99 @@
           }
         }
 
-        // --- Swept tail fins (tinted per player) ---
-        ctx.beginPath();
-        ctx.moveTo(-R * 0.6, R * 0.15);
-        ctx.lineTo(-R * 1.15, R * 1.05);
-        ctx.lineTo(-R * 0.55, R * 0.95);
-        ctx.closePath();
-        ctx.moveTo(R * 0.6, R * 0.15);
-        ctx.lineTo(R * 1.15, R * 1.05);
-        ctx.lineTo(R * 0.55, R * 0.95);
-        ctx.closePath();
-        ctx.fillStyle = finFill;
-        ctx.shadowBlur = 12;
-        ctx.shadowColor = accent;
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
-        ctx.shadowBlur = 0;
+        if (skin && skin.shape === 'sleigh') {
+          // The Santa Sleigh skin: reindeer and a sleigh instead of the rocket
+          drawSantaSleigh(R, accent);
+        } else {
+          // --- Swept tail fins (tinted per player) ---
+          ctx.beginPath();
+          ctx.moveTo(-R * 0.6, R * 0.15);
+          ctx.lineTo(-R * 1.15, R * 1.05);
+          ctx.lineTo(-R * 0.55, R * 0.95);
+          ctx.closePath();
+          ctx.moveTo(R * 0.6, R * 0.15);
+          ctx.lineTo(R * 1.15, R * 1.05);
+          ctx.lineTo(R * 0.55, R * 0.95);
+          ctx.closePath();
+          ctx.fillStyle = finFill;
+          ctx.shadowBlur = 12;
+          ctx.shadowColor = accent;
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.shadowBlur = 0;
 
-        // --- Hull: cylinder with a rounded nose cone ---
-        var hull = ctx.createLinearGradient(-R * 0.7, 0, R * 0.7, 0);
-        hull.addColorStop(0, hullStops[0]);
-        hull.addColorStop(0.35, hullStops[1]);
-        hull.addColorStop(0.65, hullStops[2]);
-        hull.addColorStop(1, hullStops[3]);
-        ctx.beginPath();
-        ctx.moveTo(-R * 0.62, R * 0.95);
-        ctx.lineTo(-R * 0.62, -R * 0.45);
-        ctx.quadraticCurveTo(-R * 0.62, -R * 1.35, 0, -R * 1.6);
-        ctx.quadraticCurveTo(R * 0.62, -R * 1.35, R * 0.62, -R * 0.45);
-        ctx.lineTo(R * 0.62, R * 0.95);
-        ctx.closePath();
-        ctx.fillStyle = hull;
-        ctx.shadowBlur = 14;
-        ctx.shadowColor = accent;
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-        ctx.lineWidth = 1.3;
-        ctx.stroke();
-        ctx.shadowBlur = 0;
+          // --- Hull: cylinder with a rounded nose cone ---
+          var hull = ctx.createLinearGradient(-R * 0.7, 0, R * 0.7, 0);
+          hull.addColorStop(0, hullStops[0]);
+          hull.addColorStop(0.35, hullStops[1]);
+          hull.addColorStop(0.65, hullStops[2]);
+          hull.addColorStop(1, hullStops[3]);
+          ctx.beginPath();
+          ctx.moveTo(-R * 0.62, R * 0.95);
+          ctx.lineTo(-R * 0.62, -R * 0.45);
+          ctx.quadraticCurveTo(-R * 0.62, -R * 1.35, 0, -R * 1.6);
+          ctx.quadraticCurveTo(R * 0.62, -R * 1.35, R * 0.62, -R * 0.45);
+          ctx.lineTo(R * 0.62, R * 0.95);
+          ctx.closePath();
+          ctx.fillStyle = hull;
+          ctx.shadowBlur = 14;
+          ctx.shadowColor = accent;
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+          ctx.shadowBlur = 0;
 
-        // Nose-cone tip in the player color
-        ctx.beginPath();
-        ctx.moveTo(-R * 0.58, -R * 0.72);
-        ctx.quadraticCurveTo(-R * 0.55, -R * 1.32, 0, -R * 1.6);
-        ctx.quadraticCurveTo(R * 0.55, -R * 1.32, R * 0.58, -R * 0.72);
-        ctx.quadraticCurveTo(0, -R * 0.92, -R * 0.58, -R * 0.72);
-        ctx.closePath();
-        ctx.fillStyle = noseFill;
-        ctx.fill();
+          // Nose-cone tip in the player color
+          ctx.beginPath();
+          ctx.moveTo(-R * 0.58, -R * 0.72);
+          ctx.quadraticCurveTo(-R * 0.55, -R * 1.32, 0, -R * 1.6);
+          ctx.quadraticCurveTo(R * 0.55, -R * 1.32, R * 0.58, -R * 0.72);
+          ctx.quadraticCurveTo(0, -R * 0.92, -R * 0.58, -R * 0.72);
+          ctx.closePath();
+          ctx.fillStyle = noseFill;
+          ctx.fill();
 
-        // Body stripe in the player color
-        ctx.fillStyle = stripeFill;
-        ctx.fillRect(-R * 0.62, R * 0.45, R * 1.24, R * 0.18);
+          // Body stripe in the player color
+          ctx.fillStyle = stripeFill;
+          ctx.fillRect(-R * 0.62, R * 0.45, R * 1.24, R * 0.18);
 
-        // --- Porthole window ---
-        var glass = ctx.createRadialGradient(-R * 0.1, -R * 0.32, R * 0.04, 0, -R * 0.22, R * 0.34);
-        glass.addColorStop(0, winStops[0]);
-        glass.addColorStop(0.5, winStops[1]);
-        glass.addColorStop(1, winStops[2]);
-        ctx.beginPath();
-        ctx.arc(0, -R * 0.22, R * 0.32, 0, Math.PI * 2);
-        ctx.fillStyle = glass;
-        ctx.fill();
-        ctx.strokeStyle = '#cbd5e1';
-        ctx.lineWidth = R * 0.1;
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        // glint
-        ctx.beginPath();
-        ctx.arc(-R * 0.11, -R * 0.33, R * 0.07, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-        ctx.fill();
+          // --- Porthole window ---
+          var glass = ctx.createRadialGradient(-R * 0.1, -R * 0.32, R * 0.04, 0, -R * 0.22, R * 0.34);
+          glass.addColorStop(0, winStops[0]);
+          glass.addColorStop(0.5, winStops[1]);
+          glass.addColorStop(1, winStops[2]);
+          ctx.beginPath();
+          ctx.arc(0, -R * 0.22, R * 0.32, 0, Math.PI * 2);
+          ctx.fillStyle = glass;
+          ctx.fill();
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = R * 0.1;
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          // glint
+          ctx.beginPath();
+          ctx.arc(-R * 0.11, -R * 0.33, R * 0.07, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+          ctx.fill();
 
-        // --- Engine nozzle skirt ---
-        ctx.beginPath();
-        ctx.moveTo(-R * 0.45, R * 0.95);
-        ctx.lineTo(R * 0.45, R * 0.95);
-        ctx.lineTo(R * 0.58, R * 1.18);
-        ctx.lineTo(-R * 0.58, R * 1.18);
-        ctx.closePath();
-        ctx.fillStyle = '#475569';
-        ctx.fill();
-        ctx.strokeStyle = '#94a3b8';
-        ctx.lineWidth = 1;
-        ctx.stroke();
+          // --- Engine nozzle skirt ---
+          ctx.beginPath();
+          ctx.moveTo(-R * 0.45, R * 0.95);
+          ctx.lineTo(R * 0.45, R * 0.95);
+          ctx.lineTo(R * 0.58, R * 1.18);
+          ctx.lineTo(-R * 0.58, R * 1.18);
+          ctx.closePath();
+          ctx.fillStyle = '#475569';
+          ctx.fill();
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
 
         // Shield Effect
         if (state.activeEffects.shield > 0) {
@@ -3520,6 +3978,10 @@
         config.cookieSpawnFrame = typeof options.cookieSpawnFrame === 'number' ? options.cookieSpawnFrame : undefined;
         config.cookieAimAtShip = !!options.cookieAimAtShip;
         config.questBossHP = typeof options.questBossHP === 'number' ? options.questBossHP : undefined;
+        // Holiday level ('xmas' or nothing) and its two test hooks
+        config.holiday = options.holiday === 'xmas' ? 'xmas' : null;
+        config.snowflakeSpawnFrame = typeof options.snowflakeSpawnFrame === 'number' ? options.snowflakeSpawnFrame : undefined;
+        config.snowflakeAimAtShip = !!options.snowflakeAimAtShip;
         resetNet();
 
         resizeCanvas();
@@ -3591,7 +4053,10 @@
         out.frame = state.frame;
         out.cookieSpawnFrame = state.cookieSpawnFrame;
         out.cookie = state.cookie ? { x: r1(state.cookie.x), y: r1(state.cookie.y) } : null;
+        out.snowflakeSpawnFrame = state.snowflakeSpawnFrame;
+        out.snowflake = state.snowflake ? { x: r1(state.snowflake.x), y: r1(state.snowflake.y) } : null;
         out.quest = state.quest ? {
+          kind: state.quest.kind,
           level: state.quest.level,
           phase: state.quest.phase,
           collected: state.quest.collected,

@@ -125,6 +125,25 @@ let ASTEROID_PALETTES: [AsteroidTint: AsteroidPalette] = [
         lit: "rgba(212, 163, 115, 0.18)",
         blobCrater: "#120803",
         blobRim: "rgba(212, 163, 115, 0.3)"
+    ),
+    // the Christmas level's snowflake asteroids: icy blues (drawSnowAsteroid
+    // paints them itself)
+    .snow: AsteroidPalette(
+        gradient: ["#f0f9ff", "#bae6fd", "#38bdf8"],
+        craterFill: "rgba(14, 116, 144, 0.5)",
+        craterRim: "rgba(240, 249, 255, 0.5)",
+        speckle: "rgba(240, 249, 255, 0.4)",
+        glow: "rgba(125, 211, 252, 0.6)",
+        base: "#bae6fd",
+        outline: "#38bdf8",
+        facet: "rgba(240, 249, 255, 0.5)",
+        facetSoft: "rgba(240, 249, 255, 0.25)",
+        hole: "#0e7490",
+        blobBase: "#bae6fd",
+        blobOutline: "#38bdf8",
+        lit: "rgba(240, 249, 255, 0.4)",
+        blobCrater: "#0e7490",
+        blobRim: "rgba(240, 249, 255, 0.5)"
     )
 ]
 

@@ -90,6 +90,25 @@ xcrun simctl launch --terminate-running-process booted com.everosenthal.nitroneb
 with `NEON_DIFF=1.3` in the environment (`SIMCTL_CHILD_NEON_DIFF=1.3`), or
 set `NEON_COOKIE_FRAME` / `NEON_COOKIE_AIM=1` the same way. Debug builds only.
 
+### Holiday levels: Christmas
+
+During Christmas week (December 18–26, the device's clock) a snowflake also
+drifts across local runs, 10–30 s in, on any difficulty. Catching it starts
+the Christmas level: catch 20 falling presents in 45 s while snowflake
+asteroids fall. Winning pays 500 coins and unlocks the secret `santa` skin
+(`shape: .sleigh` — the renderer draws Santa's sleigh and three reindeer
+instead of the rocket; `Renderer+Xmas.swift`, and `GearArt` for the Tailor
+card); the win is stored under `neon_nebula_xmas_quest` like the web. Lead
+developers can find the snowflake any day, 3 s into an Easy or Medium run.
+The level reuses the quest machinery with `QuestState.kind == .xmas`;
+`AppState.activeHoliday(now:)` decides the date and `GameConfig.holiday`
+carries it to the engine. `XmasLevelTests` and four `OracleParityTests`
+scenarios cover the engine, `XmasLevelAppTests` the reward and calendar, and
+`www/tests/xmas-level.jsc.js` is the web-only equivalent. To reach it in
+seconds on the simulator (Debug builds only), set `NEON_HOLIDAY=xmas`,
+`NEON_SNOWFLAKE_FRAME=120` and `NEON_SNOWFLAKE_AIM=1` in the environment
+(`SIMCTL_CHILD_…`), or pass `-snowflakeSpawnFrame 120 -snowflakeAimAtShip`.
+
 ## Accounts and networking
 
 The app talks to the same PHP endpoints as the browser (`https://neon.everosenthal.com/api/`).
