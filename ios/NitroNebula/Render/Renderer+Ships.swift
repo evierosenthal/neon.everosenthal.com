@@ -344,9 +344,10 @@ extension Renderer {
             let ownFlame = p.id == .player1 ? f.config.flame : f.config.flame2
             let flameSpin = (ownFlame?.power == .spin && live)
                 ? (f.simMs / 200).truncatingRemainder(dividingBy: Double.pi * 2) : 0
-            ctx.rotate(by: CGFloat(tilt + flameSpin))
-
             let look = shipLook(for: p, f)
+            // (the Santa Sleigh is a side view: it only rocks a little as it
+            // steers, where a rocket leans right over)
+            ctx.rotate(by: CGFloat(tilt * (look.sleigh ? SleighArt.lean : 1) + flameSpin))
 
             // Santa's sleigh has no exhaust: its reindeer wear the fire instead
             if live && !look.sleigh {

@@ -261,7 +261,7 @@
   }
 
   // ---- The Santa Sleigh skin's art -------------------------------------
-  // A side view, flying up and to the right: Santa waving from a red and
+  // A side view, flying level to the right: Santa waving from a red and
   // gold sleigh, pulled by Rudolph and two pairs of reindeer. The sleigh
   // has no exhaust: instead the reindeer wear the equipped fire — armor for
   // Iron Forge, winged speed boots for the speed fires, and so on (see
@@ -276,16 +276,19 @@
   // iOS app's SleighArt.swift is a line-for-line twin (a test compares the
   // two lists), so the path strings below must stay identical there.
   var SLEIGH_OP_ARGS = { M: 2, L: 2, Q: 4, Z: 0, C: 3, E: 5 };
-  var SLEIGH_TILT = -0.55;      // the whole team climbs up and to the right
+  var SLEIGH_TILT = 0;          // the team flies level (negative = climbing to the right)
+  var SLEIGH_SIZE = 1.15;       // the whole picture, against the measures below
+  var SLEIGH_LEAN = 0.35;       // how much of a rocket's steering lean the sleigh takes (drawShips)
   var SLEIGH_SCALE = 0.78;      // sleigh art units -> ship radii
   // The ice on a freezing sleigh lies along the team (drawShipIce): turned
-  // so it climbs from the back of the sleigh to Rudolph, [half width, front
+  // so it creeps from the back of the sleigh to Rudolph, [half width, front
   // end, back end, sideways shift] in ship radii.
   var SLEIGH_ICE_TURN = Math.PI / 2 + SLEIGH_TILT;
-  var SLEIGH_ICE = [0.95, -2.55, 2.45, -0.22];
+  var SLEIGH_ICE = [1, -3, 2.8, -0.25];
   var REINDEER_SCALE = 0.55;    // reindeer art units -> ship radii
   // The team, back to front: [x, y, lean] along the flight line (in ship
-  // radii, before the tilt). The last one is Rudolph, who flies alone.
+  // radii, before SLEIGH_SIZE and the tilt). The last one is Rudolph, who
+  // flies alone.
   var SLEIGH_TEAM = [[0.15, 0.1, 0.14], [1.02, 0.02, 0.06], [1.9, -0.1, -0.04]];
   // Hoof positions on one reindeer: far front, far hind, near front, near hind
   var REINDEER_HOOVES = [[0.96, 0.46], [-1.0, 0.5], [0.68, 0.58], [-1.06, 0.34]];
@@ -496,7 +499,7 @@
       }
     }
 
-    push(0, 0, SLEIGH_TILT, 1);
+    push(0, 0, SLEIGH_TILT, SLEIGH_SIZE);
 
     // --- The sleigh, with Santa and the sack ---
     push(-1.45, 0.05, 0, SLEIGH_SCALE);
@@ -3513,7 +3516,7 @@
     // third of the way to the nose with every snowflake hit, with a jagged
     // frost line on top, icicles underneath and a few cracks. On the Santa
     // Sleigh the block lies along the team instead: it grips the back of the
-    // sleigh and climbs to Rudolph (SLEIGH_ICE).
+    // sleigh and creeps forward to Rudolph (SLEIGH_ICE).
     function drawShipIce(R, frozen, sleigh) {
       var halfW = R * (sleigh ? SLEIGH_ICE[0] : 1.3);
       var top = R * (sleigh ? SLEIGH_ICE[1] : -1.75);
@@ -3632,13 +3635,15 @@
         var flameSpin = (ownFlame && ownFlame.power === 'spin' &&
           !isPaused && !state.isGameOver && !state.dying)
           ? (Date.now() / 200) % (Math.PI * 2) : 0;
-        ctx.rotate(tilt + flameSpin);
-
-        var R = p.radius;
-
         // Each pilot flies their own Tailor skin (player 2 only has one in
         // local two-player; the CPU wingman keeps stock colors).
         var skin = (p.id === 'player1' ? config.skin : config.skin2) || null;
+        // (the Santa Sleigh is a side view: it only rocks a little as it
+        // steers, where a rocket leans right over)
+        ctx.rotate(tilt * (skin && skin.shape === 'sleigh' ? SLEIGH_LEAN : 1) + flameSpin);
+
+        var R = p.radius;
+
         var accent = skin ? skin.accent : p.color;
         if (skin && skin.animated) {
           accent = 'hsl(' + Math.floor((Date.now() / 15) % 360) + ', 85%, 65%)';

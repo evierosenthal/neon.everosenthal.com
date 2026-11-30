@@ -268,9 +268,9 @@ nonisolated final class RenderTests: XCTestCase {
     }
 
     /// A point of Santa's sleigh picture: `along`/`down` in ship radii on
-    /// the team's flight line (the art's own axes, before its tilt).
+    /// the team's flight line (the art's own axes, before its size and tilt).
     private func sleighPoint(_ ship: Player, along: Double, down: Double) -> (CGFloat, CGFloat) {
-        let R = ship.radius, t = SleighArt.tilt
+        let R = ship.radius * SleighArt.size, t = SleighArt.tilt
         return (CGFloat(ship.x + R * (along * cos(t) - down * sin(t))),
                 CGFloat(ship.y + R * (along * sin(t) + down * cos(t))))
     }

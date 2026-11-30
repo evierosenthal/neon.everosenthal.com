@@ -247,7 +247,8 @@ skin. Like the cookie skins it can't be bought and isn't free for developers. `l
 remembers the win under `neon_nebula_xmas_quest`; beating the level again pays the coins again.
 
 **The Santa Sleigh.** The skin swaps the rocket for a side view of Santa waving from a red and
-gold sleigh, pulled up and to the right by Rudolph and two pairs of reindeer. It has **no
+gold sleigh, pulled level to the right by Rudolph and two pairs of reindeer
+(`SLEIGH_TILT` slants it, `SLEIGH_SIZE` sizes it; it only rocks a little when it steers, `SLEIGH_LEAN`). It has **no
 exhaust**: the reindeer wear the equipped fire instead. Every reindeer gets a harness in the
 fire's color, plus one item for the fire's power:
 

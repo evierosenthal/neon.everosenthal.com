@@ -33,7 +33,7 @@ final class SleighArtTests: XCTestCase {
         let context = try OracleParityTests().loadOracle()
         let fires: [Flame?] = [nil] + GearCatalog.flames.map { Optional($0) }
         for flame in fires {
-            for R in [15.0, 8.4] {
+            for R in [15.0, 6.6] {
                 let name = "\(flame?.id ?? "no fire") R=\(R)"
                 let web = try webShapes(context, R: R, flame: flame)
                 let mine = SleighArt.shapes(R: R, flame: flame)
@@ -126,13 +126,18 @@ final class SleighArtTests: XCTestCase {
         let context = try OracleParityTests().loadOracle()
         // SLEIGH_ICE lives inside game.js's closure; read it from the source.
         let source = try String(contentsOf: OracleParityTests.gameJSURL(), encoding: .utf8)
-        XCTAssertTrue(source.contains("var SLEIGH_ICE = [0.95, -2.55, 2.45, -0.22];"))
+        XCTAssertTrue(source.contains("var SLEIGH_ICE = [1, -3, 2.8, -0.25];"))
         XCTAssertTrue(source.contains("var SLEIGH_ICE_TURN = Math.PI / 2 + SLEIGH_TILT;"))
-        XCTAssertTrue(source.contains("var SLEIGH_TILT = -0.55;"))
-        XCTAssertEqual(SleighArt.iceHalfWidth, 0.95)
-        XCTAssertEqual(SleighArt.iceFront, -2.55)
-        XCTAssertEqual(SleighArt.iceBack, 2.45)
-        XCTAssertEqual(SleighArt.iceShift, -0.22)
-        XCTAssertEqual(SleighArt.iceTurn, context.evaluateScript("Math.PI / 2 + -0.55").toDouble(), accuracy: 1e-12)
+        XCTAssertTrue(source.contains("var SLEIGH_TILT = 0;"))
+        XCTAssertTrue(source.contains("var SLEIGH_SIZE = 1.15;"))
+        XCTAssertTrue(source.contains("var SLEIGH_LEAN = 0.35;"))
+        XCTAssertEqual(SleighArt.tilt, 0)
+        XCTAssertEqual(SleighArt.size, 1.15)
+        XCTAssertEqual(SleighArt.lean, 0.35)
+        XCTAssertEqual(SleighArt.iceHalfWidth, 1)
+        XCTAssertEqual(SleighArt.iceFront, -3)
+        XCTAssertEqual(SleighArt.iceBack, 2.8)
+        XCTAssertEqual(SleighArt.iceShift, -0.25)
+        XCTAssertEqual(SleighArt.iceTurn, context.evaluateScript("Math.PI / 2").toDouble(), accuracy: 1e-12)
     }
 }

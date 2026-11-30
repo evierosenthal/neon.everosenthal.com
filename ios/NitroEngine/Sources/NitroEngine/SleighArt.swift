@@ -2,7 +2,7 @@ import Foundation
 
 // game.js "The Santa Sleigh skin's art" — sleighGearColor, santaSleighShapes.
 //
-// A side view, flying up and to the right: Santa waving from a red and gold
+// A side view, flying level to the right: Santa waving from a red and gold
 // sleigh, pulled by Rudolph and two pairs of reindeer. The sleigh has no
 // exhaust: instead the reindeer wear the equipped fire — armor for Iron
 // Forge, winged speed boots for the speed fires, and so on — and a harness
@@ -36,26 +36,30 @@ public struct SleighShape: Equatable, Sendable {
 }
 
 public enum SleighArt {
-    /// The whole team climbs up and to the right.
-    public static let tilt = -0.55
+    /// The team flies level (negative = climbing to the right).
+    public static let tilt = 0.0
+    /// The whole picture, against the measures below.
+    public static let size = 1.15
+    /// How much of a rocket's steering lean the sleigh takes (drawShips).
+    public static let lean = 0.35
     /// Sleigh art units -> ship radii.
     public static let sleighScale = 0.78
-    /// The ice on a freezing sleigh lies along the team: turned so it climbs
+    /// The ice on a freezing sleigh lies along the team: turned so it creeps
     /// from the back of the sleigh to Rudolph.
     public static let iceTurn = Double.pi / 2 + tilt
     /// The sleigh's ice block in ship radii: half width, front end, back
     /// end, sideways shift (game.js SLEIGH_ICE).
-    public static let iceHalfWidth = 0.95
-    public static let iceFront = -2.55
-    public static let iceBack = 2.45
-    public static let iceShift = -0.22
+    public static let iceHalfWidth = 1.0
+    public static let iceFront = -3.0
+    public static let iceBack = 2.8
+    public static let iceShift = -0.25
     /// How far the art reaches from the ship's centre, in ship radii (the
     /// rocket's nose is 1.6): every shape, for every fire, stays inside this.
-    public static let reach = 3.0
+    public static let reach = 3.5
     /// Reindeer art units -> ship radii.
     public static let reindeerScale = 0.55
     /// The team, back to front: (x, y, lean) along the flight line (in ship
-    /// radii, before the tilt). The last one is Rudolph, who flies alone.
+    /// radii, before `size` and the tilt). The last one is Rudolph, who flies alone.
     static let team: [(Double, Double, Double)] = [(0.15, 0.1, 0.14), (1.02, 0.02, 0.06), (1.9, -0.1, -0.04)]
     /// Hoof positions on one reindeer: far front, far hind, near front, near hind
     static let hooves: [(Double, Double)] = [(0.96, 0.46), (-1.0, 0.5), (0.68, 0.58), (-1.06, 0.34)]
@@ -302,7 +306,7 @@ public enum SleighArt {
         }
 
         mutating func build() {
-            push(0, 0, SleighArt.tilt, 1)
+            push(0, 0, SleighArt.tilt, SleighArt.size)
 
             // --- The sleigh, with Santa and the sack ---
             push(-1.45, 0.05, 0, SleighArt.sleighScale)

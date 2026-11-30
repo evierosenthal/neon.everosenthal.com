@@ -99,8 +99,8 @@ enum GearArt {
 
     /// Where the sleigh sits in the 40x64 card: its ship centre, and the
     /// ship radius in card units (ui.js SLEIGH_CARD_R).
-    static let sleighCentre = CGPoint(x: 19.8, y: 33.4)
-    static let sleighCardR = 8.4
+    static let sleighCentre = CGPoint(x: 19.4, y: 33.6)
+    static let sleighCardR = 6.6
     private static var sleighCardShapes: [String: [SleighShape]] = [:]
 
     /// The Santa Sleigh skin's card art: the game's own picture (SleighArt)

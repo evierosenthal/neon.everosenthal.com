@@ -226,7 +226,7 @@ extension Renderer {
     /// top of the hull, so it tilts with it). The ship freezes from the tail
     /// up, a third per snowflake hit: a pale translucent block with a jagged
     /// frost line on top, icicles underneath and a few cracks. The Santa
-    /// Sleigh's block is longer and lies along the team, so it climbs from
+    /// Sleigh's block is longer and lies along the team, so it creeps from
     /// the back of the sleigh to Rudolph. The shape comes from
     /// GameConstants.ice* and SleighArt.ice* — nothing random.
     func drawShipIce(_ R: CGFloat, frozen: Int, sleigh: Bool, _ ctx: CGContext) {

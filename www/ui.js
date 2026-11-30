@@ -1961,9 +1961,9 @@
   // The Santa Sleigh skin's card art: the very shapes the game draws
   // (game.js santaSleighShapes) in the 40×64 card space, with the reindeer
   // wearing `flame` (the pilot's equipped fire).
-  var SLEIGH_CARD_R = 8.4;
+  var SLEIGH_CARD_R = 6.6;
   function santaSleighSvg(flame) {
-    return '<svg viewBox="0 0 40 64"><g transform="translate(19.8 33.4)">' +
+    return '<svg viewBox="0 0 40 64"><g transform="translate(19.4 33.6)">' +
       sleighShapesSvg(window.NeonNebula.santaSleighShapes(SLEIGH_CARD_R, flame || null)) +
       '</g></svg>';
   }
