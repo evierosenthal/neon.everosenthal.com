@@ -141,6 +141,10 @@
   // qualifies immediately; Medium and Easy runs once their ramp climbs into
   // Hard territory. Super Hard and online runs never.
   var QUEST_MIN_DIFFICULTY = 1.0;
+  // Every QUEST_HEAL_EVERY quest cookies collected in a level patch the hull
+  // by QUEST_HEAL_AMOUNT (capped at 100, like treats).
+  var QUEST_HEAL_EVERY = 5;
+  var QUEST_HEAL_AMOUNT = 10;
   var QUEST_BOSS_HP = 50;
   // Level 3's little suns: touch one and the ship is gone instantly. They
   // fly around and bounce; harmless while they warm up (QUEST_SUN_ARM_FRAMES).
@@ -1702,9 +1706,11 @@
     }
 
     // Quest cookies fall (magnet pulls them exactly like treats) and are
-    // picked up during the play phase: +50, collected++. Runs right after
-    // updateCollectibles(). Randoms per pickup, in order: the "+50" text
-    // id, then createShockwaveRing's 6 particles (life + id each).
+    // picked up during the play phase: +50, collected++, and every 5th one
+    // heals 10 hull. Runs right after updateCollectibles(). Randoms per
+    // pickup, in order: the "+50" text id, then createShockwaveRing's 6
+    // particles (life + id each), then (every 5th cookie) the "+10 HULL"
+    // text id.
     function updateQuestCookies() {
       var q = state.quest;
       for (var i = q.cookies.length - 1; i >= 0; i--) {
@@ -1731,6 +1737,12 @@
             handlers.onScoreUpdate(state.score);
             addFloatingText(c.x, c.y, '+50', COOKIE_GOLD, 0.95);
             createShockwaveRing(c.x, c.y, COOKIE_COLOR, 6);
+            if (q.collected % QUEST_HEAL_EVERY === 0) {
+              // Every 5th cookie patches the hull
+              state.health = Math.min(100, state.health + QUEST_HEAL_AMOUNT);
+              handlers.onHealthUpdate(state.health);
+              addFloatingText(c.x, c.y - 22, '+' + QUEST_HEAL_AMOUNT + '% HULL', '#22c55e', 1.05);
+            }
             q.cookies.splice(i, 1);
             if (q.collected >= q.goal && q.level < 3) questLevelWon();
             break;

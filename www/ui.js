@@ -1667,8 +1667,10 @@
 
   // --- Skins shop --------------------------------------------------------
 
-  // Developers (and the lead developer) get every unlockable for free —
-  // except the secret skins, which everyone has to earn.
+  // Developers (and the lead developer) buy every unlockable for free: the
+  // first tap adds it to their owned gear at no cost, and from then on the
+  // card reads IN USE / EQUIP like any bought item. The secret skins are the
+  // exception — everyone has to earn those.
   function isDeveloper() {
     var user = window.NeonAuth ? window.NeonAuth.state.user : null;
     return !!user && (user.role === 'developer' || user.role === 'lead_developer');
@@ -1853,8 +1855,8 @@
       card.className = 'skin-card' + (skinNow === skin.id ? ' selected' : (owned || devFree ? '' : ' locked')) +
         (secretLocked ? ' secret-locked' : '');
       var status;
-      if (skinNow === skin.id) status = '<span class="skin-status">EQUIPPED</span>';
-      else if (owned) status = '<span class="skin-status">TAP TO EQUIP</span>';
+      if (skinNow === skin.id) status = '<span class="skin-status">IN USE</span>';
+      else if (owned) status = '<span class="skin-status">EQUIP</span>';
       else if (secretLocked) status = '<span class="skin-status skin-secret">SECRET · FINISH THE COOKIE QUEST</span>';
       else if (devFree) status = '<span class="skin-status price">' + formatNumber(skin.price) + '</span><span class="skin-status">FREE — DEV</span>';
       else status = '<span class="skin-status price">' + formatNumber(skin.price) + '</span>';
@@ -1875,13 +1877,16 @@
       setFormError(el.skinsError, 'Find the secret cookie — it drifts by once a mission reaches Hard difficulty.');
       return;
     }
-    if (ownedSkins.indexOf(skin.id) === -1 && !isDeveloper()) {
-      if (coins < skin.price) {
-        setFormError(el.skinsError,
-          'Not enough coins — fly more missions! You need ' + formatNumber(skin.price - coins) + ' more.');
-        return;
+    if (ownedSkins.indexOf(skin.id) === -1) {
+      // Developers buy for free: the item joins their owned gear at no cost.
+      if (!isDeveloper()) {
+        if (coins < skin.price) {
+          setFormError(el.skinsError,
+            'Not enough coins — fly more missions! You need ' + formatNumber(skin.price - coins) + ' more.');
+          return;
+        }
+        coins -= skin.price;
       }
-      coins -= skin.price;
       ownedSkins.push(skin.id);
     }
     if (tailorPilot === 2) selectedSkin2 = skin.id; else selectedSkin = skin.id;
@@ -1899,8 +1904,8 @@
       var card = document.createElement('button');
       card.className = 'skin-card' + (trailNow === trail.id ? ' selected' : (owned || devFree ? '' : ' locked'));
       var status;
-      if (trailNow === trail.id) status = '<span class="skin-status">EQUIPPED</span>';
-      else if (owned) status = '<span class="skin-status">TAP TO EQUIP</span>';
+      if (trailNow === trail.id) status = '<span class="skin-status">IN USE</span>';
+      else if (owned) status = '<span class="skin-status">EQUIP</span>';
       else if (devFree) status = '<span class="skin-status price">' + formatNumber(trail.price) + '</span><span class="skin-status">FREE — DEV</span>';
       else status = '<span class="skin-status price">' + formatNumber(trail.price) + '</span>';
       card.innerHTML = trailSvg(trail) +
@@ -1912,13 +1917,16 @@
 
   function handleTrailClick(trail) {
     setFormError(el.skinsError, '');
-    if (ownedTrails.indexOf(trail.id) === -1 && !isDeveloper()) {
-      if (coins < trail.price) {
-        setFormError(el.skinsError,
-          'Not enough coins — fly more missions! You need ' + formatNumber(trail.price - coins) + ' more.');
-        return;
+    if (ownedTrails.indexOf(trail.id) === -1) {
+      // Developers buy for free: the item joins their owned gear at no cost.
+      if (!isDeveloper()) {
+        if (coins < trail.price) {
+          setFormError(el.skinsError,
+            'Not enough coins — fly more missions! You need ' + formatNumber(trail.price - coins) + ' more.');
+          return;
+        }
+        coins -= trail.price;
       }
-      coins -= trail.price;
       ownedTrails.push(trail.id);
     }
     if (tailorPilot === 2) selectedTrail2 = trail.id; else selectedTrail = trail.id;
@@ -1936,8 +1944,8 @@
       var card = document.createElement('button');
       card.className = 'skin-card' + (flameNow === flame.id ? ' selected' : (owned || devFree ? '' : ' locked'));
       var status;
-      if (flameNow === flame.id) status = '<span class="skin-status">EQUIPPED</span>';
-      else if (owned) status = '<span class="skin-status">TAP TO EQUIP</span>';
+      if (flameNow === flame.id) status = '<span class="skin-status">IN USE</span>';
+      else if (owned) status = '<span class="skin-status">EQUIP</span>';
       else if (devFree) status = '<span class="skin-status price">' + formatNumber(flame.price) + '</span><span class="skin-status">FREE — DEV</span>';
       else status = '<span class="skin-status price">' + formatNumber(flame.price) + '</span>';
       card.innerHTML = flameSvg(flame) +
@@ -1951,13 +1959,16 @@
 
   function handleFlameClick(flame) {
     setFormError(el.skinsError, '');
-    if (ownedFlames.indexOf(flame.id) === -1 && !isDeveloper()) {
-      if (coins < flame.price) {
-        setFormError(el.skinsError,
-          'Not enough coins — fly more missions! You need ' + formatNumber(flame.price - coins) + ' more.');
-        return;
+    if (ownedFlames.indexOf(flame.id) === -1) {
+      // Developers buy for free: the item joins their owned gear at no cost.
+      if (!isDeveloper()) {
+        if (coins < flame.price) {
+          setFormError(el.skinsError,
+            'Not enough coins — fly more missions! You need ' + formatNumber(flame.price - coins) + ' more.');
+          return;
+        }
+        coins -= flame.price;
       }
-      coins -= flame.price;
       ownedFlames.push(flame.id);
     }
     if (tailorPilot === 2) selectedFlame2 = flame.id; else selectedFlame = flame.id;

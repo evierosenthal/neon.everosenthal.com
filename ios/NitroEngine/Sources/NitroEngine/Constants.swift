@@ -30,6 +30,9 @@ public enum GameConstants {
     /// QUEST_MIN_DIFFICULTY: the cookie is scheduled once a run reaches this
     /// (the start of the Hard tier).
     public static let questMinDifficulty = 1.0
+    /// QUEST_HEAL_EVERY / QUEST_HEAL_AMOUNT: every 5th quest cookie heals 10.
+    public static let questHealEvery = 5
+    public static let questHealAmount = 10
     public static let questBossHP = 50
     /// QUEST_SUN_COUNT / QUEST_SUN_RADIUS / QUEST_SUN_ARM_FRAMES: level 3's
     /// lethal little suns and their harmless warm-up.

@@ -71,4 +71,30 @@ nonisolated final class EconomyTests: XCTestCase {
         XCTAssertEqual(l, LoadoutIDs())
         XCTAssertFalse(l.enforceOwned(skins: ["cyan"], trails: ["classic"], flames: ["classic"]))
     }
+
+    /// A developer's first tap buys the item for free: it becomes owned (so
+    /// the card stops reading FREE — DEV) and no coins are spent.
+    @MainActor func testDeveloperBuysGearForFree() {
+        let suite = "NitroNebulaTests.Economy.devBuy"
+        let (app, _, defaults) = AppStateFixtures.makeApp(suite: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        app.session.user = APIUser(id: 1, username: "dev", role: "developer", bestScores: [:],
+                                   email: nil, provider: "password", hasPassword: true)
+        app.coins = 40
+        for tab in TailorTab.allCases {
+            let item = Catalog.items(for: tab).first { !$0.secret && $0.price > 40 && !app.isOwned($0) }!
+            XCTAssertTrue(app.isDevFree(item))
+            app.tapGear(item)
+            XCTAssertNil(app.tailorError)
+            XCTAssertTrue(app.isOwned(item))
+            XCTAssertFalse(app.isDevFree(item))
+            XCTAssertTrue(app.isEquipped(item))
+            // Equipping something else leaves it owned (EQUIP, not a price).
+            let starter = Catalog.items(for: tab).first { app.isOwned($0) && $0.id != item.id }!
+            app.tapGear(starter)
+            XCTAssertFalse(app.isEquipped(item))
+            XCTAssertTrue(app.isOwned(item))
+        }
+        XCTAssertEqual(app.coins, 40)
+    }
 }

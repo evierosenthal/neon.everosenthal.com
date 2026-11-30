@@ -241,6 +241,12 @@ extension GameEngine {
                     delegate?.engine(self, scoreDidChange: s.score)
                     addFloatingText(x: c.x, y: c.y, text: "+50", color: GameConstants.cookieGold, scale: 0.95)
                     createShockwaveRing(x: c.x, y: c.y, color: GameConstants.cookieColor, count: 6)
+                    if s.quest!.collected % GameConstants.questHealEvery == 0 {
+                        // Every 5th cookie patches the hull
+                        s.health = min(100, s.health + GameConstants.questHealAmount)
+                        delegate?.engine(self, healthDidChange: s.health)
+                        addFloatingText(x: c.x, y: c.y - 22, text: "+\(GameConstants.questHealAmount)% HULL", color: "#22c55e", scale: 1.05)
+                    }
                     s.quest!.cookies.remove(at: i)
                     if s.quest!.collected >= s.quest!.goal && s.quest!.level < 3 { questLevelWon() }
                     break

@@ -192,7 +192,8 @@ either ship and the field clears into a three-level side quest with difficulty f
 drops in at the start of every level — grab it to arm the blasters (level 3 sends another one
 every 7.5 s while you're unarmed):
 
-1. **Cookie Crumbs** — collect 10 falling cookies in 30 s (50 points each; the magnet pulls them)
+1. **Cookie Crumbs** — collect 10 falling cookies in 30 s (50 points each; the magnet pulls them;
+   every 5th cookie patches the hull by 10%)
    while a thinned-out stream of the usual Hard asteroids keeps coming
 2. **Crumb Storm** — collect 15 in 35 s while dodging burnt cookies (they hit like asteroids and
    can be shot for 20, but pay nothing for drifting off) and a thin trickle of ordinary asteroids

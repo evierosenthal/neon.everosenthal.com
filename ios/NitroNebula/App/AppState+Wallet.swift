@@ -60,27 +60,29 @@ extension AppState {
         item.secret && !isOwned(item)
     }
 
-    /// Whether a developer wears this unowned item for free (secret skins
-    /// are the exception: everyone has to earn them).
+    /// Whether a developer can buy this unowned item for free (secret skins
+    /// are the exception: everyone has to earn them). Once tapped it is owned.
     func isDevFree(_ item: GearItem) -> Bool {
         !isOwned(item) && !isSecretLocked(item) && isDeveloper
     }
 
     /// handleSkinClick and its trail/flame twins (ui.js:1755-1769): buy if
-    /// needed (developers wear anything for free), then equip for the pilot
-    /// being dressed.
+    /// needed (developers buy for free: the item joins their owned gear at
+    /// no cost), then equip for the pilot being dressed.
     func tapGear(_ item: GearItem) {
         tailorError = nil
         if isSecretLocked(item) {
             tailorError = "Find the secret cookie — it drifts by once a mission reaches Hard difficulty."
             return
         }
-        if !isOwned(item) && !isDeveloper {
-            if coins < item.price {
-                tailorError = Economy.shortfallMessage(price: item.price, coins: coins)
-                return
+        if !isOwned(item) {
+            if !isDeveloper {
+                if coins < item.price {
+                    tailorError = Economy.shortfallMessage(price: item.price, coins: coins)
+                    return
+                }
+                coins -= item.price
             }
-            coins -= item.price
             addOwned(item.tab, item.id)
         }
         equip(item.tab, id: item.id, pilot: tailorPilot)

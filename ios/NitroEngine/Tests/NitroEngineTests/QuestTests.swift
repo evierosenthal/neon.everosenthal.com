@@ -299,4 +299,31 @@ final class QuestTests: XCTestCase {
         XCTAssertEqual(engine.state!.quest!.boss?.maxHp, 3)
         XCTAssertEqual(engine.debugPositions?.quest?.bossHp, 3)
     }
+
+    /// Every 5th quest cookie collected patches the hull by 10 (capped at 100).
+    @MainActor func testEveryFifthCookieHealsTheHull() {
+        let (engine, delegate) = makeEngine({ $0.initialDifficulty = 1.3; $0.cookieSpawnFrame = 100_000 }, rng: ConstantRNG(0.5))
+        installQuest(engine, level: 1, phase: .play, goal: 10, collected: 3)
+        engine.state!.health = 60
+        let p = engine.state!.player
+        func dropCookieOnShip() {
+            engine.state!.quest!.cookies = [QuestCookie(id: "c", x: p.x, y: p.y, vx: 0, vy: 0, rotation: 0, spin: 0)]
+            engine.tick()
+        }
+        dropCookieOnShip() // 4th
+        XCTAssertEqual(engine.state!.quest!.collected, 4)
+        XCTAssertEqual(engine.state!.health, 60)
+        dropCookieOnShip() // 5th: +10
+        XCTAssertEqual(engine.state!.quest!.collected, 5)
+        XCTAssertEqual(engine.state!.health, 70)
+        XCTAssertEqual(delegate.healths.last, 70)
+        XCTAssertTrue(engine.state!.floatingTexts.contains { $0.text == "+10% HULL" })
+        for _ in 0..<4 { dropCookieOnShip() } // 6th..9th: nothing
+        XCTAssertEqual(engine.state!.health, 70)
+        engine.state!.health = 95
+        engine.state!.quest!.collected = 9
+        engine.state!.quest!.goal = 99
+        dropCookieOnShip() // 10th: capped at 100
+        XCTAssertEqual(engine.state!.health, 100)
+    }
 }
