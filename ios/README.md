@@ -99,7 +99,9 @@ thick fall of snowflake asteroids. A snowflake does no hull damage: each hit
 freezes another third of the ship (`engine(_:didFreezeShipToStage:)`, a crunch
 — `ice-crack.m4a`), and the third freezes it solid: it crumbles into ice
 chunks (`engineDidShatter(_:)`, `ice-shatter.m4a`) and the run is over. Both
-sounds come from `tools/compose-ice-sounds.py` at the repo root. Winning
+sounds are described in `www/README.md`: the shatter is synthesised by
+`tools/compose-ice-sounds.py`; the crunch is a Plants vs. Zombies clip with
+no license for reuse, to be swapped out before release. Winning
 pays 500 coins and unlocks the secret `santa` skin (`shape: .sleigh`); the
 win is stored under `neon_nebula_xmas_quest` like the web.
 
@@ -205,7 +207,11 @@ iPhone 6.9" 2868×1320 (iPhone 17 Pro Max simulator, landscape) and iPad 13"
   (#88048), "Cinematic designed sci-fi whoosh spectral glide" by Rescopic
   Sound (#228310).
 - `background-music.m4a` and `home-music.m4a` are original compositions for
-  this game; `cookie-quest-music.m4a`, `ice-crack.m4a` and `ice-shatter.m4a`
-  are synthesised by the scripts in `tools/`.
+  this game; `cookie-quest-music.m4a` and `ice-shatter.m4a` are synthesised
+  by the scripts in `tools/`.
+- `ice-crack.m4a` is "Zombie crunch" from Myinstants — the zombie eating
+  sound from Plants vs. Zombies (PopCap / Electronic Arts). It has no
+  license for reuse; replace it before the app ships
+  (`python3 tools/compose-ice-sounds.py --crunch`).
 - GoogleSignIn-iOS, AppAuth-iOS, GTMAppAuth, GTMSessionFetcher,
   GoogleUtilities, Promises, AppCheckCore — Apache License 2.0.

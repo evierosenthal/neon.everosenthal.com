@@ -49,9 +49,14 @@ Sound effects (from [Pixabay](https://pixabay.com/)):
   synthesised by `tools/compose-cookie-quest-music.py` (edit the note tables there and re-run
   it to change the tune; it writes the web and iOS copies)
   (16 bars, 104 BPM, E-B-C#m-A); loops while the menu is up and stops when a mission starts
-- `sounds/ice-crack.m4a` and `sounds/ice-shatter.m4a` — the Christmas level's freeze crunch and
-  the crumble of a ship frozen solid, synthesised by `tools/compose-ice-sounds.py` (re-run it to
-  change them; it writes the web and iOS copies)
+- `sounds/ice-crack.m4a` — the Christmas level's freeze crunch: "Zombie crunch" from Myinstants
+  (myinstants.com/en/instant/zombie-crunch-50699, uploaded by luzviminda32), cut to start at the
+  bite and made louder. **It is the zombie eating sound from Plants vs. Zombies, which belongs to
+  PopCap / Electronic Arts, and it has no license for reuse: swap it out before the game is
+  published anywhere.** `python3 tools/compose-ice-sounds.py --crunch` writes a home-made
+  crunch in its place (`--crack` an ice crack).
+- `sounds/ice-shatter.m4a` — the crumble of a ship frozen solid, synthesised by
+  `tools/compose-ice-sounds.py` (re-run it to change it; it writes the web and iOS copies)
 
 Both music loops are decoded once and looped by the Web Audio API (sample-accurate, never
 runs out); if that is unavailable they fall back to a looping `<audio>` element with an

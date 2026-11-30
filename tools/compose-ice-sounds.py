@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Synthesises the Christmas level's two ice sounds:
+"""Synthesises the Christmas level's ice sounds:
 
-  ice-crack.m4a    a snowflake freezes part of the ship: a crunch, like a
-                   big bite through something crisp, a second bite and a
-                   small last munch (a bit over half a second). The older
-                   sound, a sharp ice crack with a falling "ping", is still
-                   here: pass --crack to get it back.
+  ice-crack.m4a    a snowflake freezes part of the ship. The game currently
+                   plays a downloaded clip here instead ("Zombie crunch"
+                   from Myinstants, see www/README.md), so this script
+                   leaves the file alone unless asked:
+                     --crunch  a home-made crunch: a big bite through
+                               something crisp, a second bite and a small
+                               last munch (a bit over half a second)
+                     --crack   a sharp ice crack with a falling "ping"
   ice-shatter.m4a  the ship is frozen solid and crumbles: a big crack and
                    thump, then a cascade of crunching chunks and glassy
                    tinkles that thins out as the last pieces settle (a
@@ -16,8 +19,9 @@ fixed random seed, so the sounds can be re-rendered or tweaked by editing
 the numbers below. Needs numpy; on macOS `afconvert` turns the WAVs into the
 AAC .m4a files the game plays.
 
-    python3 tools/compose-ice-sounds.py            # writes all four files
-    python3 tools/compose-ice-sounds.py --crack    # the freeze is a crack, not a crunch
+    python3 tools/compose-ice-sounds.py            # writes the shatter (web + iOS)
+    python3 tools/compose-ice-sounds.py --crunch   # ... and replaces the freeze sound
+    python3 tools/compose-ice-sounds.py --crack
     python3 tools/compose-ice-sounds.py --wav-only
 
 Outputs: www/sounds/ice-*.m4a and ios/NitroNebula/Resources/Sounds/ice-*.m4a
@@ -251,5 +255,8 @@ def write(name, pcm):
 # same random numbers whichever freeze sound is written)
 crack_pcm = compose_crack()
 crunch_pcm = compose_crunch()
-write('ice-crack', crack_pcm if '--crack' in sys.argv else crunch_pcm)
+if '--crack' in sys.argv:
+    write('ice-crack', crack_pcm)
+elif '--crunch' in sys.argv:
+    write('ice-crack', crunch_pcm)
 write('ice-shatter', compose_shatter())

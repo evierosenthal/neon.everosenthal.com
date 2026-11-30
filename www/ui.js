@@ -734,7 +734,8 @@
   var HIT_LEVEL = 0.7;
   hitSound.volume = HIT_LEVEL;
 
-  // Christmas level (synthesised by tools/compose-ice-sounds.py): a crunch
+  // Christmas level (the crunch is a Myinstants clip, the shatter is
+  // synthesised by tools/compose-ice-sounds.py — see README): a crunch
   // each time a snowflake freezes part of the ship, and the crumble when the
   // ship is frozen solid and falls to pieces (instead of the crash sound).
   var iceCrackSound = new Audio('sounds/ice-crack.m4a');
