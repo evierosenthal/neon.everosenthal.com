@@ -70,14 +70,14 @@ struct GearItem: Identifiable, Hashable, Sendable {
     /// What tapping a locked secret skin says (ui.js secretLockHint).
     var lockedHint: String {
         quest == .xmas
-            ? "Catch the secret snowflake — it drifts by during Christmas week (Dec 18–26)."
+            ? "Catch the secret snowflake — it drifts by in Medium mode during Christmas week (Dec 18–26)."
             : "Find the secret cookie — it drifts by once a mission reaches Hard difficulty."
     }
 
     /// The locked card's VoiceOver wording.
     var lockedAccessibility: String {
         quest == .xmas
-            ? "secret, finish the Christmas level to unlock"
+            ? "secret, finish the Christmas level in Medium mode to unlock"
             : "secret, finish the cookie quest in Hard mode to unlock"
     }
 }

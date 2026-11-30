@@ -78,7 +78,7 @@ nonisolated final class XmasLevelAppTests: XCTestCase {
 
         app.coins = 0
         app.tapGear(santa)
-        XCTAssertEqual(app.tailorError, "Catch the secret snowflake — it drifts by during Christmas week (Dec 18–26).")
+        XCTAssertEqual(app.tailorError, "Catch the secret snowflake — it drifts by in Medium mode during Christmas week (Dec 18–26).")
         XCTAssertEqual(app.loadout1.skin, "cyan")
         XCTAssertFalse(app.ownedSkins.contains("santa"))
 
@@ -136,6 +136,11 @@ nonisolated final class XmasLevelAppTests: XCTestCase {
         XCTAssertEqual(app.pendingStart?.holiday, .xmas)
         XCTAssertNil(app.pendingStart?.snowflakeSpawnFrame, "players wait the random 10–30 s")
         XCTAssertEqual(app.pendingStart?.snowflakeAimAtShip, false)
+        // Only in Medium mode, even in Christmas week.
+        for diff in [0.3, 1.3, 6.0] {
+            app.startGame(difficulty: diff, mode: .single)
+            XCTAssertNil(app.pendingStart?.holiday, "difficulty \(diff)")
+        }
 
         app.holidayClock = { self.date(2026, 11, 29) }
         app.debugHoliday = .xmas
@@ -152,19 +157,21 @@ nonisolated final class XmasLevelAppTests: XCTestCase {
         XCTAssertNil(app.pendingStart?.snowflakeSpawnFrame, "plain developers play it straight")
 
         signIn(app, role: "lead_developer")
-        for diff in [0.3, 0.62] {
-            app.startGame(difficulty: diff, mode: .single)
-            XCTAssertEqual(app.pendingStart?.holiday, .xmas)
-            XCTAssertEqual(app.pendingStart?.snowflakeSpawnFrame, 180, "difficulty \(diff)")
-            XCTAssertEqual(app.pendingStart?.snowflakeAimAtShip, true)
-            XCTAssertNil(app.pendingStart?.cookieSpawnFrame)
-        }
-        // Hard keeps the cookie shortcut; the snowflake comes at its random time.
-        app.startGame(difficulty: 1.3, mode: .single)
+        // Medium, any day of the year: 3 s in, aimed at the ship.
+        app.startGame(difficulty: 0.62, mode: .single)
         XCTAssertEqual(app.pendingStart?.holiday, .xmas)
-        XCTAssertNil(app.pendingStart?.snowflakeSpawnFrame)
-        XCTAssertEqual(app.pendingStart?.snowflakeAimAtShip, false)
-        XCTAssertEqual(app.pendingStart?.cookieSpawnFrame, 180)
+        XCTAssertEqual(app.pendingStart?.snowflakeSpawnFrame, 180)
+        XCTAssertEqual(app.pendingStart?.snowflakeAimAtShip, true)
+        XCTAssertNil(app.pendingStart?.cookieSpawnFrame)
+        // The level lives in Medium mode: no snowflake anywhere else.
+        for diff in [0.3, 1.3, 6.0] {
+            app.startGame(difficulty: diff, mode: .single)
+            XCTAssertNil(app.pendingStart?.holiday, "difficulty \(diff)")
+            XCTAssertNil(app.pendingStart?.snowflakeSpawnFrame, "difficulty \(diff)")
+            XCTAssertEqual(app.pendingStart?.snowflakeAimAtShip, false)
+        }
+        app.startGame(difficulty: 1.3, mode: .single)
+        XCTAssertEqual(app.pendingStart?.cookieSpawnFrame, 180, "Hard keeps the cookie shortcut")
 
         app.debugSnowflakeSpawnFrame = 60
         app.debugSnowflakeAimAtShip = true

@@ -29,6 +29,12 @@ extension AppState {
         return isLeadDeveloper ? .xmas : nil
     }
 
+    /// isMediumRun (ui.js): the holiday level lives in Medium mode — only a
+    /// run started on Medium (0.62; Easy is 0.3, Hard 1.3) can find its doorway.
+    static func isMediumRun(_ difficulty: Double) -> Bool {
+        difficulty >= 0.5 && difficulty < 1.0
+    }
+
     // MARK: Engine callbacks (see AppState+Engine.swift for the others)
 
     /// onQuestEvent (ui.js handleQuestEvent): start / failed get a toast;

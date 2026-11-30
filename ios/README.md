@@ -93,13 +93,14 @@ set `NEON_COOKIE_FRAME` / `NEON_COOKIE_AIM=1` the same way. Debug builds only.
 ### Holiday levels: Christmas
 
 During Christmas week (December 18–26, the device's clock) a snowflake also
-drifts across local runs, 10–30 s in, on any difficulty. Catching it starts
+drifts across local runs started on Medium, 10–30 s in. Catching it starts
 the Christmas level: catch 20 falling presents in 45 s while snowflake
 asteroids fall. Winning pays 500 coins and unlocks the secret `santa` skin
 (`shape: .sleigh` — the renderer draws Santa's sleigh and three reindeer
 instead of the rocket; `Renderer+Xmas.swift`, and `GearArt` for the Tailor
 card); the win is stored under `neon_nebula_xmas_quest` like the web. Lead
-developers can find the snowflake any day, 3 s into an Easy or Medium run.
+developers can find the snowflake any day of the year, 3 s into every
+Medium run, aimed at their ship.
 The level reuses the quest machinery with `QuestState.kind == .xmas`;
 `AppState.activeHoliday(now:)` decides the date and `GameConfig.holiday`
 carries it to the engine. `XmasLevelTests` and four `OracleParityTests`

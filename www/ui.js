@@ -806,6 +806,12 @@
     return isLeadDeveloper() ? 'xmas' : null;
   }
 
+  // The holiday level lives in Medium mode: only a run started on MEDIUM
+  // (0.62; Easy is 0.3, Hard 1.3) can find its doorway.
+  function isMediumRun(difficulty) {
+    return difficulty >= 0.5 && difficulty < 1.0;
+  }
+
   // `quest` is 'cookie' or 'xmas' (the Christmas level).
   function handleQuestEvent(kind, level, quest) {
     var xmas = quest === 'xmas';
@@ -1729,7 +1735,7 @@
 
   function secretSkinHint(skin) {
     return skin.quest === 'xmas'
-      ? 'Catch the secret snowflake — it drifts by during Christmas week (Dec 18–26).'
+      ? 'Catch the secret snowflake — it drifts by in Medium mode during Christmas week (Dec 18–26).'
       : 'Find the secret cookie — it drifts by once a mission reaches Hard difficulty.';
   }
 
@@ -2172,13 +2178,14 @@
       // once the run has climbed into Hard difficulty, dev or not.
       cookieSpawnFrame: isLeadDeveloper() && difficulty >= 1.0 && difficulty < 5.0 ? 180 : undefined,
       cookieAimAtShip: isLeadDeveloper() && difficulty >= 1.0 && difficulty < 5.0,
-      // Holiday level: during Christmas week (and always for lead
-      // developers) a snowflake drifts by 10–30 s into the run. Lead
-      // developers get the same 3-second shortcut for it on EASY and MEDIUM
-      // runs, where the cookie's shortcut above never applies.
-      holiday: activeHoliday(),
-      snowflakeSpawnFrame: isLeadDeveloper() && difficulty < 1.0 ? 180 : undefined,
-      snowflakeAimAtShip: isLeadDeveloper() && difficulty < 1.0
+      // Holiday level: it lives in MEDIUM mode (the cookie quest has Hard).
+      // During Christmas week — and on any day for lead developers, so the
+      // level can be worked on all year — a snowflake drifts by 10–30 s
+      // into a run started on Medium. Lead developers get it 3 s in, aimed
+      // at the ship.
+      holiday: isMediumRun(difficulty) ? activeHoliday() : null,
+      snowflakeSpawnFrame: isMediumRun(difficulty) && isLeadDeveloper() ? 180 : undefined,
+      snowflakeAimAtShip: isMediumRun(difficulty) && isLeadDeveloper()
     });
   }
 
