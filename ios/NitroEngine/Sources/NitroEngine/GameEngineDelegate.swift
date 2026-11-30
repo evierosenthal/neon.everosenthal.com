@@ -28,10 +28,20 @@ public protocol GameEngineDelegate: AnyObject {
     /// Quest notices (game.js onQuestEvent(kind, level, quest)): `.start`
     /// level 1, `.levelWon` 1...3, `.failed` the level whose clock ran out.
     func engine(_ engine: GameEngine, questEvent: QuestEvent, level: Int, kind: QuestKind)
+    /// Christmas level (game.js onFreeze(stage)): a snowflake froze one more
+    /// part of a ship, `stage` 1 ..< GameConstants.freezeStages — the
+    /// ice-crack sound. The hull is not damaged.
+    func engine(_ engine: GameEngine, didFreezeShipToStage stage: Int)
+    /// Christmas level (game.js onShatter): a ship froze solid and crumbles
+    /// to pieces — the crumble sound. Fired instead of engineDidStartDeath;
+    /// game over follows GameConstants.shatterFrames later.
+    func engineDidShatter(_ engine: GameEngine)
 }
 
 public extension GameEngineDelegate {
     func engine(_ engine: GameEngine, send message: NetMessage) {}
     func engine(_ engine: GameEngine, didCompleteQuest kind: QuestKind) {}
     func engine(_ engine: GameEngine, questEvent: QuestEvent, level: Int, kind: QuestKind) {}
+    func engine(_ engine: GameEngine, didFreezeShipToStage stage: Int) {}
+    func engineDidShatter(_ engine: GameEngine) {}
 }

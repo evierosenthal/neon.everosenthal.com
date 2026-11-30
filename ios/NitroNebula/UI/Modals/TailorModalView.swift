@@ -53,7 +53,8 @@ struct GearGrid: View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: columns), spacing: 12) {
             ForEach(Catalog.items(for: tab)) { item in
                 GearCard(item: item, equipped: app.isEquipped(item), owned: app.isOwned(item),
-                         devFree: app.isDevFree(item), secretLocked: app.isSecretLocked(item))
+                         devFree: app.isDevFree(item), secretLocked: app.isSecretLocked(item),
+                         flameId: app.loadout(pilot: app.tailorPilot).flame)
                     .onTapGesture { app.tapGear(item) }
             }
         }
@@ -67,10 +68,12 @@ struct GearCard: View {
     let owned: Bool
     let devFree: Bool
     var secretLocked = false
+    /// The fire of the pilot being dressed (the Santa Sleigh's reindeer wear it).
+    var flameId: String? = nil
 
     var body: some View {
         VStack(spacing: 6) {
-            GearPreview(tab: item.tab, id: item.id)
+            GearPreview(tab: item.tab, id: item.id, flameId: flameId)
                 .frame(width: 48, height: 64)
             Text(item.name)
                 .font(NeonFont.display(11, .bold))

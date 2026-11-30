@@ -144,7 +144,8 @@
       hull: ['#b45309', '#fef3c7', '#fcd34d', '#92400e'], window: ['#fffbeb', '#fde68a', '#78350f'] },
     // The Christmas level's prize (quest: 'xmas'): secret like the cookie
     // skins. shape 'sleigh' swaps the rocket for Santa's sleigh and reindeer
-    // (game.js drawSantaSleigh, santaSleighSvg below).
+    // (game.js santaSleighShapes, santaSleighSvg below); it has no exhaust,
+    // the reindeer wear the equipped fire instead.
     { id: 'santa', name: 'Santa Sleigh', price: 0, secret: true, quest: 'xmas', shape: 'sleigh', accent: '#ef4444' }
   ];
 
@@ -733,6 +734,18 @@
   var HIT_LEVEL = 0.7;
   hitSound.volume = HIT_LEVEL;
 
+  // Christmas level (synthesised by tools/compose-ice-sounds.py): a crack
+  // each time a snowflake freezes part of the ship, and the crumble when the
+  // ship is frozen solid and falls to pieces (instead of the crash sound).
+  var iceCrackSound = new Audio('sounds/ice-crack.m4a');
+  iceCrackSound.preload = 'auto';
+  var ICE_CRACK_LEVEL = 0.85;
+  iceCrackSound.volume = ICE_CRACK_LEVEL;
+  var iceShatterSound = new Audio('sounds/ice-shatter.m4a');
+  iceShatterSound.preload = 'auto';
+  var ICE_SHATTER_LEVEL = 0.95;
+  iceShatterSound.volume = ICE_SHATTER_LEVEL;
+
   // Settings sliders scale every sound from its mixed level down to silence.
   function applyAudioSettings() {
     var music = (parseInt(el.musicSlider.value, 10) || 0) / 100;
@@ -745,7 +758,10 @@
     newHighSound.volume = NEW_HIGH_LEVEL * sfx;
     deathSound.volume = DEATH_LEVEL * sfx;
     hitSound.volume = HIT_LEVEL * sfx;
+    iceCrackSound.volume = ICE_CRACK_LEVEL * sfx;
+    iceShatterSound.volume = ICE_SHATTER_LEVEL * sfx;
     newHighSound.muted = deathSound.muted = hitSound.muted = sfx === 0;
+    iceCrackSound.muted = iceShatterSound.muted = sfx === 0;
   }
 
   function playHitSound() {
@@ -768,6 +784,23 @@
     } catch (err) { /* audio unavailable */ }
   }
 
+  // Christmas level: part of the ship froze (game.js onFreeze)
+  function playFreezeSound() {
+    try {
+      iceCrackSound.currentTime = 0;
+      iceCrackSound.play().catch(function () { /* autoplay blocked */ });
+    } catch (err) { /* audio unavailable */ }
+  }
+
+  // Christmas level: the ship froze solid and crumbles (game.js onShatter)
+  function playShatterSound() {
+    try {
+      iceCrackSound.pause();
+      iceShatterSound.currentTime = 0;
+      iceShatterSound.play().catch(function () { /* autoplay blocked */ });
+    } catch (err) { /* audio unavailable */ }
+  }
+
   var game = window.NeonNebula.createGame(el.canvas, {
     onGameOver: handleGameOver,
     onScoreUpdate: setScore,
@@ -775,6 +808,8 @@
     onDifficultyUpdate: handleDifficultyUpdate,
     onDeath: playDeathSound, // crash boom at the moment of impact, with the explosion
     onHit: playHitSound, // whoosh on hull damage that isn't fatal
+    onFreeze: playFreezeSound, // Christmas level: a snowflake froze part of the ship
+    onShatter: playShatterSound, // Christmas level: frozen solid, the ship crumbles
     onQuestComplete: handleQuestComplete, // cookie quest / Christmas level finished: coins + skins
     onQuestEvent: handleQuestEvent // quest start / level won / failed notices
   });
@@ -1034,9 +1069,11 @@
       : 'Highest rank achieved';
 
     // The equipped skin poses beside the title; re-render only on change.
-    if (el.homeRocket.getAttribute('data-skin') !== selectedSkin) {
-      el.homeRocket.setAttribute('data-skin', selectedSkin);
-      el.homeRocket.innerHTML = skinSvg(getSkin(selectedSkin));
+    var homeSkin = getSkin(selectedSkin);
+    var homeLook = skinLookKey(homeSkin, selectedFlame);
+    if (el.homeRocket.getAttribute('data-skin') !== homeLook) {
+      el.homeRocket.setAttribute('data-skin', homeLook);
+      el.homeRocket.innerHTML = skinSvg(homeSkin, getFlame(selectedFlame));
     }
 
     refreshLoadout();
@@ -1050,19 +1087,29 @@
   // Loadout chips mirror whatever is equipped in the Tailor. Each
   // .home-loadout row carries data-pilot, so the same code dresses the main
   // menu (pilot 1) and both rows of the two-player menu.
+  // What a skin's art depends on: the skin, plus the fire for the Santa
+  // Sleigh (its reindeer wear it).
+  function skinLookKey(skin, flameId) {
+    return skin.shape === 'sleigh' ? skin.id + ':' + flameId : skin.id;
+  }
+
   function refreshLoadoutRow(row) {
     var pilot = row.getAttribute('data-pilot') === '2' ? 2 : 1;
+    var flameId = pilot === 2 ? selectedFlame2 : selectedFlame;
+    var skinDef = getSkin(pilot === 2 ? selectedSkin2 : selectedSkin);
     var items = {
-      skins: { def: getSkin(pilot === 2 ? selectedSkin2 : selectedSkin), svg: skinSvg },
+      skins: { def: skinDef, key: skinLookKey(skinDef, flameId),
+        svg: function (skin) { return skinSvg(skin, getFlame(flameId)); } },
       trails: { def: getTrail(pilot === 2 ? selectedTrail2 : selectedTrail), svg: trailSvg },
-      flames: { def: getFlame(pilot === 2 ? selectedFlame2 : selectedFlame), svg: flameSvg }
+      flames: { def: getFlame(flameId), svg: flameSvg }
     };
     Array.prototype.forEach.call(row.querySelectorAll('.loadout-chip'), function (chip) {
       var item = items[chip.getAttribute('data-tailor')];
       if (!item) return;
       var icon = chip.querySelector('.loadout-icon');
-      if (icon.getAttribute('data-id') !== item.def.id) {
-        icon.setAttribute('data-id', item.def.id);
+      var look = item.key || item.def.id;
+      if (icon.getAttribute('data-id') !== look) {
+        icon.setAttribute('data-id', look);
         icon.innerHTML = item.svg(item.def);
       }
       chip.querySelector('.loadout-name').textContent = item.def.name;
@@ -1221,7 +1268,11 @@
       fly.className = 'flyby';
       fly.style.setProperty('--y', (12 + Math.random() * 65) + '%');
       fly.style.setProperty('--t', (5 + Math.random() * 3) + 's');
-      fly.innerHTML = '<span class="flyby-inner">' + skinSvg(getSkin(selectedSkin)) + '</span>';
+      var flySkin = getSkin(selectedSkin);
+      // (the rocket art points up and is turned to face its way; the sleigh
+      // already flies to the right)
+      fly.innerHTML = '<span class="flyby-inner' + (flySkin.shape === 'sleigh' ? ' flyby-level' : '') + '">' +
+        skinSvg(flySkin, getFlame(selectedFlame)) + '</span>';
       el.startStars.appendChild(fly);
       setTimeout(function () { fly.remove(); }, 8500);
     }, 17000);
@@ -1874,52 +1925,52 @@
       dots + '</svg>';
   }
 
-  // One reindeer for santaSleighSvg, seen from above heading up the card:
-  // center (cx, cy), size s — the same figure game.js's drawReindeer paints.
-  function reindeerSvg(cx, cy, s, redNose) {
-    function n(v) { return Math.round(v * 10) / 10; }
-    var legs = '';
-    var antlers = '';
-    [-1, 1].forEach(function (side) {
-      legs += 'M' + n(cx + side * 0.12 * s) + ' ' + n(cy - 0.2 * s) + ' L' + n(cx + side * 0.3 * s) + ' ' + n(cy - 0.36 * s) +
-        ' M' + n(cx + side * 0.12 * s) + ' ' + n(cy + 0.2 * s) + ' L' + n(cx + side * 0.3 * s) + ' ' + n(cy + 0.4 * s) + ' ';
-      antlers += 'M' + n(cx + side * 0.08 * s) + ' ' + n(cy - 0.56 * s) + ' L' + n(cx + side * 0.28 * s) + ' ' + n(cy - 0.72 * s) +
-        ' M' + n(cx + side * 0.18 * s) + ' ' + n(cy - 0.64 * s) + ' L' + n(cx + side * 0.33 * s) + ' ' + n(cy - 0.58 * s) + ' ';
-    });
-    return '<path d="' + legs + '" stroke="#5b3a1e" stroke-width="' + n(Math.max(1, s * 0.09)) + '" stroke-linecap="round" fill="none"/>' +
-      '<ellipse cx="' + n(cx) + '" cy="' + n(cy) + '" rx="' + n(0.2 * s) + '" ry="' + n(0.4 * s) + '" fill="#8b5a2b"/>' +
-      '<circle cx="' + n(cx) + '" cy="' + n(cy + 0.4 * s) + '" r="' + n(0.07 * s) + '" fill="#f8fafc"/>' +
-      '<path d="' + antlers + '" stroke="#e7cfa3" stroke-width="' + n(Math.max(1, s * 0.07)) + '" stroke-linecap="round" fill="none"/>' +
-      '<circle cx="' + n(cx) + '" cy="' + n(cy - 0.5 * s) + '" r="' + n(0.15 * s) + '" fill="#a9744a"/>' +
-      '<circle cx="' + n(cx) + '" cy="' + n(cy - 0.66 * s) + '" r="' + n(Math.max(1, 0.06 * s)) + '" fill="' + (redNose ? '#ef4444' : '#3f2a1a') + '"/>';
+  // A santaSleighShapes list as SVG markup (one <path> per shape).
+  function sleighShapesSvg(shapes) {
+    var out = '';
+    var f = function (v) { return (Math.round(v * 100) / 100).toString(); };
+    for (var i = 0; i < shapes.length; i++) {
+      var sh = shapes[i];
+      var d = '';
+      for (var j = 0; j < sh.d.length; j++) {
+        var o = sh.d[j];
+        if (o[0] === 'Z') d += 'Z';
+        else if (o[0] === 'C') {
+          d += 'M' + f(o[1] - o[3]) + ' ' + f(o[2]) +
+            'a' + f(o[3]) + ' ' + f(o[3]) + ' 0 1 0 ' + f(o[3] * 2) + ' 0' +
+            'a' + f(o[3]) + ' ' + f(o[3]) + ' 0 1 0 ' + f(-o[3] * 2) + ' 0Z';
+        } else if (o[0] === 'E') {
+          var ex = Math.cos(o[5]) * o[3], ey = Math.sin(o[5]) * o[3];
+          var deg = f(o[5] * 180 / Math.PI);
+          d += 'M' + f(o[1] - ex) + ' ' + f(o[2] - ey) +
+            'A' + f(o[3]) + ' ' + f(o[4]) + ' ' + deg + ' 1 0 ' + f(o[1] + ex) + ' ' + f(o[2] + ey) +
+            'A' + f(o[3]) + ' ' + f(o[4]) + ' ' + deg + ' 1 0 ' + f(o[1] - ex) + ' ' + f(o[2] - ey) + 'Z';
+        } else if (o[0] === 'Q') {
+          d += 'Q' + f(o[1]) + ' ' + f(o[2]) + ' ' + f(o[3]) + ' ' + f(o[4]);
+        } else {
+          d += o[0] + f(o[1]) + ' ' + f(o[2]);
+        }
+      }
+      out += '<path d="' + d + '" fill="' + (sh.fill || 'none') + '"' +
+        (sh.stroke ? ' stroke="' + sh.stroke + '" stroke-width="' + f(sh.w) +
+          '" stroke-linecap="round" stroke-linejoin="round"' : '') + '/>';
+    }
+    return out;
   }
 
-  // The Santa Sleigh skin's card art: game.js's drawSantaSleigh in the
-  // 40×64 card space (ship center (20, 32), 17 units per ship radius).
-  function santaSleighSvg() {
-    return '<svg viewBox="0 0 40 64">' +
-      '<path d="M14.9 35.4 L13.5 24.9 L20 11.6 L26.5 24.9 L25.1 35.4" stroke="#fbbf24" stroke-width="0.9" fill="none"/>' +
-      reindeerSvg(20, 11.6, 15.3, true) +
-      reindeerSvg(13.5, 24.9, 14.45, false) +
-      reindeerSvg(26.5, 24.9, 14.45, false) +
-      '<path d="M6.7 52.4 L6.7 37.1 Q6.7 32.3 11.5 32 M6.7 40.5 L9.8 40.5 M6.7 48.2 L9.8 48.2 ' +
-      'M33.3 52.4 L33.3 37.1 Q33.3 32.3 28.5 32 M33.3 40.5 L30.2 40.5 M33.3 48.2 L30.2 48.2" ' +
-      'stroke="#fde68a" stroke-width="1.5" stroke-linecap="round" fill="none"/>' +
-      '<path d="M9.8 51 L9.8 38.8 Q9.8 33.4 20 33.4 Q30.2 33.4 30.2 38.8 L30.2 51 Z" fill="#dc2626" stroke="#fbbf24" stroke-width="0.9"/>' +
-      '<circle cx="20" cy="47" r="5.1" fill="#15803d" stroke="#14532d" stroke-width="0.6"/>' +
-      '<circle cx="20" cy="43.2" r="1" fill="#fbbf24"/>' +
-      '<ellipse cx="20" cy="39.1" rx="6.8" ry="4.1" fill="#dc2626" stroke="#fff" stroke-width="0.6"/>' +
-      '<circle cx="13.9" cy="36.1" r="1.4" fill="#166534"/><circle cx="26.1" cy="36.1" r="1.4" fill="#166534"/>' +
-      '<circle cx="20" cy="37.1" r="2.9" fill="#f8fafc"/>' +
-      '<circle cx="20" cy="39.1" r="3.6" fill="#f8fafc"/>' +
-      '<circle cx="20" cy="39.1" r="2.55" fill="#ef4444"/>' +
-      '<circle cx="21.7" cy="40.5" r="1.2" fill="#f8fafc"/>' +
-      '<path d="M16 52.5 Q20 62 24 52.5 Q20 56 16 52.5 Z" fill="#fb923c"/>' +
-      '</svg>';
+  // The Santa Sleigh skin's card art: the very shapes the game draws
+  // (game.js santaSleighShapes) in the 40×64 card space, with the reindeer
+  // wearing `flame` (the pilot's equipped fire).
+  var SLEIGH_CARD_R = 8.4;
+  function santaSleighSvg(flame) {
+    return '<svg viewBox="0 0 40 64"><g transform="translate(19.8 33.4)">' +
+      sleighShapesSvg(window.NeonNebula.santaSleighShapes(SLEIGH_CARD_R, flame || null)) +
+      '</g></svg>';
   }
 
-  function skinSvg(skin) {
-    if (skin.shape === 'sleigh') return santaSleighSvg();
+  // `flame` only matters to the Santa Sleigh, whose reindeer wear it.
+  function skinSvg(skin, flame) {
+    if (skin.shape === 'sleigh') return santaSleighSvg(flame);
     var hull = skin.hull || ['#94a3b8', '#f1f5f9', '#e2e8f0', '#64748b'];
     var win = (skin.window || ['#e0f2fe', '#67e8f9', '#0e7490'])[1];
     var gradStops = skin.accentGradient || (skin.animated ? ['#f472b6', '#a855f7', '#22d3ee'] : null);
@@ -1962,7 +2013,7 @@
         ? '<span class="skin-lock" aria-hidden="true"><svg viewBox="0 0 24 24" class="icon icon-stroke">' +
           '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>'
         : '';
-      card.innerHTML = lock + skinSvg(skin) +
+      card.innerHTML = lock + skinSvg(skin, getFlame(tailorPilot === 2 ? selectedFlame2 : selectedFlame)) +
         '<span class="skin-name">' + skin.name + '</span>' + status;
       card.addEventListener('click', function () { handleSkinClick(skin); });
       el.skinsGrid.appendChild(card);

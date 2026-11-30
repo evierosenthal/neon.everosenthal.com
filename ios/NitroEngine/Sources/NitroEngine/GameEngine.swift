@@ -232,6 +232,19 @@ public final class GameEngine {
         public var powerUps: [OrbInfo] = []
         public var suns: [Sun] = []
         public var asteroids: [AsteroidInfo] = []
+        // Christmas level: frozen parts per ship (`out.p1.frozen`), a ship
+        // frozen solid (`out.shattered`) and its ice chunks (`out.shards`)
+        public struct ShardInfo: Equatable, Sendable {
+            public var x: Double
+            public var y: Double
+            public var delay: Int
+            public var sides: Int
+            public init(x: Double, y: Double, delay: Int, sides: Int) { self.x = x; self.y = y; self.delay = delay; self.sides = sides }
+        }
+        public var frozen1: Int = 0
+        public var frozen2: Int? = nil
+        public var shattered = false
+        public var shards: [ShardInfo] = []
 
         public static func == (l: DebugPositions, r: DebugPositions) -> Bool {
             func eq(_ a: (x: Double, y: Double, vx: Double, vy: Double)?, _ b: (x: Double, y: Double, vx: Double, vy: Double)?) -> Bool {
@@ -248,6 +261,8 @@ public final class GameEngine {
                 && l.quest == r.quest && l.questCookies == r.questCookies
                 && l.boss == r.boss && l.suns == r.suns && l.asteroids == r.asteroids
                 && l.weapon == r.weapon && l.powerUps == r.powerUps
+                && l.frozen1 == r.frozen1 && l.frozen2 == r.frozen2
+                && l.shattered == r.shattered && l.shards == r.shards
         }
     }
 
@@ -277,6 +292,10 @@ public final class GameEngine {
         out.asteroids = s.asteroids.map {
             DebugPositions.AsteroidInfo(x: r1($0.x), y: r1($0.y), vx: r1($0.vx), vy: r1($0.vy), r: r1($0.radius), style: $0.style)
         }
+        out.frozen1 = s.player.frozen
+        out.frozen2 = s.player2?.frozen
+        out.shattered = s.shattered
+        out.shards = s.shards.map { DebugPositions.ShardInfo(x: r1($0.x), y: r1($0.y), delay: $0.delay, sides: $0.sides) }
         return out
     }
 

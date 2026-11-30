@@ -896,6 +896,11 @@ html.rotated .panel-settings {
   transform: rotate(90deg);
 }
 
+/* Art that already faces right (the Santa Sleigh) */
+.flyby-inner.flyby-level {
+  transform: none;
+}
+
 @keyframes flyby {
   from {
     translate: -70px 0;

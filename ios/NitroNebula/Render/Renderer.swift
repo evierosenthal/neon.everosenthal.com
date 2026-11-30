@@ -48,6 +48,8 @@ final class Renderer {
     static let backgroundColor = RGBA(r: 9.0 / 255, g: 9.0 / 255, b: 11.0 / 255, a: 1)
 
     let sprites = SpriteCache()
+    /// Santa's sleigh pictures by ship radius and fire (see sleighShapes).
+    var sleighShapeCache: [String: [SleighShape]] = [:]
     let overlayRenderer = JoystickOverlayRenderer()
 
     /// Device scale for the sprite bitmaps (the view's contentScaleFactor).
@@ -94,6 +96,7 @@ final class Renderer {
         drawAsteroids(f, ctx)
         drawCookies(f, ctx) // secret cookie, quest cookies, the Giant Cookie
         drawShips(f, ctx)
+        drawIceShards(f, ctx) // Christmas level: a ship frozen solid, crumbling
         drawFloatingTexts(f, ctx)
         drawEffectsHud(f, ctx, size: size, safeInsets: safeInsets)
         drawTutorial(f, ctx, size: size)

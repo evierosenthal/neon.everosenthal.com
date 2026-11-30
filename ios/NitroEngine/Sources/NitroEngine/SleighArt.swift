@@ -1,0 +1,358 @@
+import Foundation
+
+// game.js "The Santa Sleigh skin's art" — sleighGearColor, santaSleighShapes.
+//
+// A side view, flying up and to the right: Santa waving from a red and gold
+// sleigh, pulled by Rudolph and two pairs of reindeer. The sleigh has no
+// exhaust: instead the reindeer wear the equipped fire — armor for Iron
+// Forge, winged speed boots for the speed fires, and so on — and a harness
+// in the fire's color.
+//
+// This file is a line-for-line twin of the web's: the same path strings,
+// colors, numbers and transform math in the same order, so both platforms
+// draw the same picture. SleighArtParityTests runs the real game.js and
+// compares the two shape lists for every fire. Change both or neither.
+
+/// One step of a sleigh shape's outline, in the ship's local coordinates
+/// (already scaled by the ship radius and turned).
+public enum SleighOp: Equatable, Sendable {
+    case move(x: Double, y: Double)
+    case line(x: Double, y: Double)
+    case quad(cx: Double, cy: Double, x: Double, y: Double)
+    case close
+    case circle(cx: Double, cy: Double, r: Double)
+    case ellipse(cx: Double, cy: Double, rx: Double, ry: Double, rotation: Double)
+}
+
+/// One painted piece of the sleigh picture: an outline, filled and/or
+/// stroked (`w` is the stroke width), with an optional glow under the fill.
+public struct SleighShape: Equatable, Sendable {
+    public var d: [SleighOp]
+    public var fill: CSSColor?
+    public var stroke: CSSColor?
+    public var w: Double
+    public var glow: CSSColor?
+    public var blur: Double
+}
+
+public enum SleighArt {
+    /// The whole team climbs up and to the right.
+    public static let tilt = -0.55
+    /// Sleigh art units -> ship radii.
+    public static let sleighScale = 0.78
+    /// The ice on a freezing sleigh lies along the team: turned so it climbs
+    /// from the back of the sleigh to Rudolph.
+    public static let iceTurn = Double.pi / 2 + tilt
+    /// The sleigh's ice block in ship radii: half width, front end, back
+    /// end, sideways shift (game.js SLEIGH_ICE).
+    public static let iceHalfWidth = 0.95
+    public static let iceFront = -2.55
+    public static let iceBack = 2.45
+    public static let iceShift = -0.22
+    /// How far the art reaches from the ship's centre, in ship radii (the
+    /// rocket's nose is 1.6): every shape, for every fire, stays inside this.
+    public static let reach = 3.0
+    /// Reindeer art units -> ship radii.
+    public static let reindeerScale = 0.55
+    /// The team, back to front: (x, y, lean) along the flight line (in ship
+    /// radii, before the tilt). The last one is Rudolph, who flies alone.
+    static let team: [(Double, Double, Double)] = [(0.15, 0.1, 0.14), (1.02, 0.02, 0.06), (1.9, -0.1, -0.04)]
+    /// Hoof positions on one reindeer: far front, far hind, near front, near hind
+    static let hooves: [(Double, Double)] = [(0.96, 0.46), (-1.0, 0.5), (0.68, 0.58), (-1.06, 0.34)]
+    static let rainbow: [CSSColor] = ["#ef4444", "#f59e0b", "#fde047", "#22c55e", "#3b82f6", "#a855f7"]
+    static let rainbowStripes = [
+        "M -0.35 -0.31 L -0.255 -0.33 L -0.255 0.08 L -0.35 0.08 Z",
+        "M -0.255 -0.33 L -0.16 -0.34 L -0.16 0.08 L -0.255 0.08 Z",
+        "M -0.16 -0.34 L -0.065 -0.35 L -0.065 0.08 L -0.16 0.08 Z",
+        "M -0.065 -0.35 L 0.03 -0.34 L 0.03 0.08 L -0.065 0.08 Z",
+        "M 0.03 -0.34 L 0.125 -0.33 L 0.125 0.08 L 0.03 0.08 Z",
+        "M 0.125 -0.33 L 0.22 -0.31 L 0.22 0.08 L 0.125 0.08 Z"
+    ]
+    static let blanket = "M -0.35 -0.31 Q -0.06 -0.39 0.22 -0.31 L 0.22 0.08 L -0.35 0.08 Z"
+    static let body = "M -0.98 -0.66 Q -1.16 -0.1 -0.72 0.34 L 0.5 0.34 Q 0.98 0.34 1 -0.2 " +
+        "Q 1 -0.46 0.8 -0.46 Q 0.72 -0.2 0.5 -0.12 L -0.5 -0.12 Q -0.76 -0.14 -0.82 -0.64 Z"
+
+    /// The color a fire lends the reindeer's harness and gear.
+    public static func gearColor(_ flame: Flame?) -> CSSColor {
+        guard let flame else { return "#dc2626" }
+        if flame.animatedPal { return "#a855f7" }
+        if let glow = flame.glow { return glow }
+        switch flame.style {
+        case .blue: return "#60a5fa"
+        case .jet: return "#22d3ee"
+        case .rings: return flame.ringColors?.first ?? "#fb923c"
+        case .smoke: return flame.smokeColors?.first ?? "#94a3b8"
+        case .stars: return flame.starColor ?? "#fde047"
+        case .classic: return "#dc2626"
+        }
+    }
+
+    /// The whole picture as a flat list of shapes, back to front, in local
+    /// ship coordinates (R = ship radius), dressed for `flame`.
+    public static func shapes(R: Double, flame: Flame?) -> [SleighShape] {
+        var b = Builder(R: R, flame: flame)
+        b.build()
+        return b.shapes
+    }
+
+    private struct Frame {
+        var k: Double, a: Double, x: Double, y: Double
+    }
+
+    private struct Builder {
+        var shapes: [SleighShape] = []
+        var st: Frame
+        var stack: [Frame] = []
+        let power: FlamePower?
+        let rainbow: Bool
+        let gear: CSSColor
+
+        init(R: Double, flame: Flame?) {
+            st = Frame(k: R, a: 0, x: 0, y: 0)
+            power = flame?.power
+            rainbow = flame?.animatedPal ?? false
+            gear = SleighArt.gearColor(flame)
+        }
+
+        /// Enters a frame at (x, y) of the current one, turned and scaled.
+        mutating func push(_ x: Double, _ y: Double, _ rot: Double, _ scale: Double) {
+            let c = cos(st.a), s = sin(st.a)
+            stack.append(st)
+            st = Frame(k: st.k * scale, a: st.a + rot, x: st.x + st.k * (x * c - y * s), y: st.y + st.k * (x * s + y * c))
+        }
+        mutating func pop() { st = stack.removeLast() }
+        /// Enlarges what follows about the point (x, y); unzoom() ends it.
+        mutating func zoom(_ x: Double, _ y: Double, _ scale: Double) { push(x, y, 0, scale); push(-x, -y, 0, 1) }
+        mutating func unzoom() { pop(); pop() }
+
+        mutating func add(_ fill: CSSColor?, _ stroke: CSSColor?, _ w: Double, _ path: String,
+                          _ glow: CSSColor? = nil, _ blur: Double = 0) {
+            let f = st
+            let c = cos(f.a), s = sin(f.a)
+            func px(_ x: Double, _ y: Double) -> Double { f.x + f.k * (x * c - y * s) }
+            func py(_ x: Double, _ y: Double) -> Double { f.y + f.k * (x * s + y * c) }
+            let t = path.split(separator: " ")
+            var d: [SleighOp] = []
+            var n = 0
+            while n < t.count {
+                let op = t[n]
+                let argc: Int
+                switch op {
+                case "M", "L": argc = 2
+                case "Q": argc = 4
+                case "C": argc = 3
+                case "E": argc = 5
+                default: argc = 0 // Z
+                }
+                var v: [Double] = []
+                for j in 0..<argc { v.append(Double(t[n + 1 + j]) ?? 0) }
+                n += argc + 1
+                switch op {
+                case "Z": d.append(.close)
+                case "C": d.append(.circle(cx: px(v[0], v[1]), cy: py(v[0], v[1]), r: v[2] * f.k))
+                case "E": d.append(.ellipse(cx: px(v[0], v[1]), cy: py(v[0], v[1]), rx: v[2] * f.k, ry: v[3] * f.k, rotation: v[4] + f.a))
+                case "Q": d.append(.quad(cx: px(v[0], v[1]), cy: py(v[0], v[1]), x: px(v[2], v[3]), y: py(v[2], v[3])))
+                case "M": d.append(.move(x: px(v[0], v[1]), y: py(v[0], v[1])))
+                default: d.append(.line(x: px(v[0], v[1]), y: py(v[0], v[1])))
+                }
+            }
+            shapes.append(SleighShape(d: d, fill: fill, stroke: stroke, w: w * f.k, glow: glow, blur: blur))
+        }
+        mutating func fill(_ color: CSSColor, _ path: String) { add(color, nil, 0, path) }
+        mutating func stroke(_ color: CSSColor, _ w: Double, _ path: String) { add(nil, color, w, path) }
+        mutating func both(_ color: CSSColor, _ line: CSSColor, _ w: Double, _ path: String) { add(color, line, w, path) }
+
+        /// One reindeer in mid-leap, facing right (its own frame: the body is
+        /// 1.24 long). `far` ones are the darker partners on the other side.
+        mutating func reindeer(far: Bool, redNose: Bool) {
+            let coat: CSSColor = far ? "#6f4320" : "#a0622d"
+            let shade: CSSColor = far ? "#553218" : "#7c4a21"
+            stroke(shade, 0.13, "M 0.44 0.1 L 0.88 0.2 L 0.96 0.46")     // far front leg
+            stroke(shade, 0.13, "M -0.44 0.1 L -0.72 0.4 L -1 0.5")      // far hind leg
+            fill("#f5e6c8", "E -0.62 -0.14 0.14 0.09 -0.5")              // tail
+            stroke(coat, 0.14, "M 0.36 0.14 L 0.74 0.32 L 0.68 0.58")    // near front leg
+            stroke(coat, 0.14, "M -0.38 0.14 L -0.76 0.36 L -1.06 0.34") // near hind leg
+            for hoof in SleighArt.hooves {
+                fill("#2b1a0e", "C \(hoof.0) \(hoof.1) 0.085")
+            }
+            fill(coat, "E 0 0 0.62 0.3 0")                               // body
+            if !far { fill("#c98a4b", "E 0.02 0.15 0.4 0.11 0") }        // pale belly
+            fill(coat, "M 0.3 -0.22 L 0.56 -0.74 L 0.82 -0.56 L 0.6 0.1 Z") // neck
+            stroke(far ? "#b8935f" : "#e7c08a", 0.07,
+                   "M 0.64 -0.86 L 0.56 -1.26 M 0.6 -1.06 L 0.42 -1.2 M 0.59 -1.1 L 0.76 -1.3") // antlers
+            fill(shade, "E 0.58 -0.86 0.13 0.07 -0.6")                   // ear
+            fill(coat, "E 0.8 -0.7 0.27 0.18 0.3")                       // head
+            fill("#1c1009", "C 0.82 -0.78 0.045")                        // eye
+            if redNose { add("#ef4444", nil, 0, "C 1.04 -0.61 0.11", "#ef4444", 8) }
+            else { fill("#2b1a0e", "C 1.04 -0.61 0.075") }
+        }
+
+        /// What a reindeer wears: the harness in the fire's color with a gold
+        /// bell, plus one item for the fire's power (or a saddle blanket in
+        /// the fire's color when it has none).
+        mutating func reindeerGear() {
+            stroke(gear, 0.1, "M 0.26 -0.27 Q 0.4 0 0.3 0.27")           // chest strap
+            fill("#fbbf24", "C 0.34 0.3 0.075")                          // bell
+            switch power {
+            case .armor:
+                // Steel barding, a neck plate and a plumed helmet
+                both("#94a3b8", "#e2e8f0", 0.04, "M -0.56 -0.2 Q -0.1 -0.44 0.42 -0.26 L 0.46 0.1 Q 0 0.24 -0.58 0.06 Z")
+                stroke("#475569", 0.035, "M -0.2 -0.31 L -0.2 0.13 M 0.14 -0.31 L 0.14 0.15")
+                fill("#e2e8f0", "C -0.38 -0.08 0.04")
+                fill("#e2e8f0", "C -0.03 -0.1 0.04")
+                fill("#e2e8f0", "C 0.3 -0.08 0.04")
+                both("#94a3b8", "#e2e8f0", 0.035, "M 0.38 -0.3 L 0.56 -0.66 L 0.76 -0.52 L 0.62 -0.12 Z")
+                fill(gear, "M 0.68 -0.92 Q 0.5 -1.24 0.3 -1.02 Q 0.5 -1.04 0.6 -0.84 Z")
+                both("#94a3b8", "#e2e8f0", 0.035, "M 0.54 -0.72 Q 0.64 -1 0.94 -0.86 L 1.02 -0.7 L 0.72 -0.64 Z")
+                stroke("#0f172a", 0.045, "M 0.78 -0.79 L 0.93 -0.76")
+            case .fast:
+                // Winged speed boots on every hoof
+                for (h, hoof) in SleighArt.hooves.enumerated() {
+                    push(hoof.0, hoof.1, 0, 1.4)
+                    if h >= 2 { fill("#f8fafc", "M -0.08 -0.1 L -0.44 -0.32 L -0.3 -0.15 L -0.46 -0.15 L -0.3 -0.04 L -0.42 0.02 L -0.1 0.03 Z") }
+                    both(gear, "#1e293b", 0.03, "M -0.11 -0.17 L 0.08 -0.17 L 0.1 -0.02 L 0.23 0.04 L 0.23 0.1 L -0.11 0.1 Z")
+                    pop()
+                }
+            case .slow:
+                // A snail shell on the back
+                both("#d97706", "#78350f", 0.045, "C -0.06 -0.44 0.28")
+                stroke("#78350f", 0.045, "M -0.06 -0.44 Q 0.08 -0.52 0.04 -0.38 Q -0.04 -0.28 -0.18 -0.38 Q -0.26 -0.56 -0.06 -0.62")
+            case .fragile:
+                // Half an eggshell for a hat
+                zoom(0.76, -0.8, 1.4)
+                both("#fffbeb", "#a8a29e", 0.03, "M 0.56 -0.8 Q 0.58 -1.14 0.8 -1.12 Q 1.02 -1.1 1 -0.8 L 0.92 -0.9 L 0.85 -0.8 L 0.78 -0.9 L 0.7 -0.8 L 0.63 -0.9 Z")
+                stroke("#a8a29e", 0.03, "M 0.74 -1.1 L 0.8 -1 L 0.74 -0.94")
+                unzoom()
+            case .spin:
+                // A propeller beanie
+                zoom(0.76, -0.8, 1.45)
+                fill(gear, "M 0.58 -0.82 Q 0.76 -1.1 0.98 -0.8 Z")
+                stroke("#e2e8f0", 0.04, "M 0.78 -0.96 L 0.78 -1.12")
+                fill("#fbbf24", "E 0.62 -1.13 0.17 0.055 0.15")
+                fill("#ef4444", "E 0.94 -1.13 0.17 0.055 -0.15")
+                fill("#f8fafc", "C 0.78 -1.12 0.045")
+                unzoom()
+            case .wobble:
+                // Dizzy: a swirl and two stars over the head
+                zoom(0.78, -1.1, 1.3)
+                stroke(gear, 0.05, "M 0.78 -1.22 Q 0.9 -1.3 0.92 -1.18 Q 0.9 -1.04 0.74 -1.08 Q 0.58 -1.16 0.66 -1.32 Q 0.8 -1.48 1 -1.38")
+                fill("#fde047", "C 0.46 -1.34 0.05")
+                fill("#fde047", "C 1.12 -1.12 0.045")
+                unzoom()
+            case .mirror:
+                // Mirrored shades
+                zoom(0.82, -0.76, 1.45)
+                stroke("#0f172a", 0.04, "M 0.7 -0.84 L 0.54 -0.88")
+                both("#e0f2fe", gear, 0.035, "M 0.68 -0.87 L 1 -0.8 L 0.95 -0.66 L 0.7 -0.71 Z")
+                stroke("#0f172a", 0.035, "M 0.76 -0.82 L 0.84 -0.72")
+                unzoom()
+            case .tiny:
+                // A little bow between the ears
+                zoom(0.66, -0.86, 1.6)
+                fill(gear, "M 0.66 -0.92 L 0.48 -1.08 L 0.48 -0.8 Z")
+                fill(gear, "M 0.66 -0.92 L 0.84 -1.1 L 0.86 -0.82 Z")
+                fill("#fdf2f8", "C 0.66 -0.92 0.055")
+                unzoom()
+            case .giant:
+                // A spiked collar
+                zoom(0.58, -0.38, 1.35)
+                stroke("#1f2937", 0.13, "M 0.42 -0.46 L 0.74 -0.3")
+                fill("#e5e7eb", "M 0.4 -0.54 L 0.2 -0.66 L 0.4 -0.4 Z")
+                fill("#e5e7eb", "M 0.76 -0.36 L 0.96 -0.3 L 0.78 -0.22 Z")
+                fill("#e5e7eb", "C 0.5 -0.42 0.04")
+                fill("#e5e7eb", "C 0.59 -0.375 0.04")
+                fill("#e5e7eb", "C 0.68 -0.33 0.04")
+                unzoom()
+            case .bouncy:
+                // Springs under every hoof
+                for hoof in SleighArt.hooves {
+                    push(hoof.0, hoof.1, 0, 1.3)
+                    stroke("#cbd5e1", 0.045, "M 0 0.06 L 0.09 0.11 L -0.09 0.17 L 0.09 0.23 L -0.09 0.29 L 0 0.34")
+                    fill(gear, "E 0 0.37 0.13 0.045 0")
+                    pop()
+                }
+            case .magnet:
+                // A horseshoe magnet strapped to the back
+                stroke("#dc2626", 0.12, "M -0.22 -0.74 L -0.22 -0.5 Q -0.22 -0.3 -0.02 -0.3 Q 0.18 -0.3 0.18 -0.5 L 0.18 -0.74")
+                stroke("#e5e7eb", 0.12, "M -0.22 -0.76 L -0.22 -0.68")
+                stroke("#e5e7eb", 0.12, "M 0.18 -0.76 L 0.18 -0.68")
+            case .lucky:
+                // A night-blue blanket with a gold star
+                both("#1e3a8a", "#fbbf24", 0.04, SleighArt.blanket)
+                push(-0.07, -0.12, 0, 1)
+                fill(gear, "M 0 -0.16 L 0.037 -0.052 L 0.152 -0.049 L 0.061 0.02 L 0.094 0.129 L 0 0.064 " +
+                     "L -0.094 0.129 L -0.061 0.02 L -0.152 -0.049 L -0.037 -0.052 Z")
+                pop()
+            case .jackpot:
+                // A crown, and a blanket with a gold coin
+                both("#15803d", "#fbbf24", 0.04, SleighArt.blanket)
+                fill("#fbbf24", "C -0.07 -0.12 0.13")
+                stroke("#b45309", 0.03, "C -0.07 -0.12 0.075")
+                zoom(0.76, -0.8, 1.45)
+                both("#fbbf24", "#b45309", 0.03, "M 0.6 -0.84 L 0.55 -1.12 L 0.68 -0.99 L 0.76 -1.18 L 0.85 -0.99 L 0.98 -1.1 L 0.95 -0.82 Z")
+                unzoom()
+            case nil:
+                if rainbow {
+                    for (h, stripe) in SleighArt.rainbowStripes.enumerated() { fill(SleighArt.rainbow[h], stripe) }
+                    stroke("#f8fafc", 0.04, SleighArt.blanket)
+                } else {
+                    both(gear, "#fbbf24", 0.04, SleighArt.blanket)
+                }
+            }
+        }
+
+        mutating func build() {
+            push(0, 0, SleighArt.tilt, 1)
+
+            // --- The sleigh, with Santa and the sack ---
+            push(-1.45, 0.05, 0, SleighArt.sleighScale)
+            fill("#3b82f6", "M -0.9 -1.1 L -0.7 -1.2 L -0.62 -0.98 L -0.82 -0.9 Z")   // presents
+            fill("#fbbf24", "M -0.62 -1.22 L -0.4 -1.18 L -0.44 -0.94 L -0.66 -0.98 Z")
+            both("#15803d", "#14532d", 0.04, "M -0.97 -0.3 Q -1.14 -0.8 -0.84 -1 Q -0.6 -1.1 -0.4 -0.96 Q -0.18 -0.74 -0.28 -0.3 Z") // sack
+            stroke("#fbbf24", 0.05, "M -0.88 -0.93 Q -0.62 -0.86 -0.4 -0.92")            // its tie
+            fill("#dc2626", "E 0.08 -0.4 0.3 0.36 0")                                    // coat
+            stroke("#f8fafc", 0.07, "M 0.3 -0.62 L 0.35 -0.14")
+            fill("#f5c9a6", "C 0.14 -0.86 0.19")                                         // face
+            fill("#f8fafc", "M -0.03 -0.84 Q -0.06 -0.5 0.2 -0.48 Q 0.42 -0.54 0.35 -0.84 Q 0.26 -0.74 0.16 -0.76 Q 0.06 -0.74 -0.03 -0.84 Z") // beard
+            fill("#f9a8a8", "C 0.34 -0.85 0.05")                                         // nose
+            fill("#1c1009", "C 0.23 -0.91 0.035")                                        // eye
+            fill("#dc2626", "M 0.35 -0.98 Q 0.3 -1.3 0.02 -1.28 Q -0.22 -1.26 -0.36 -1.06 Q -0.14 -1.14 -0.07 -0.96 Z") // hat
+            stroke("#f8fafc", 0.1, "M -0.07 -0.97 Q 0.14 -1.07 0.35 -0.98")
+            fill("#f8fafc", "C -0.38 -1.04 0.09")
+            stroke("#dc2626", 0.15, "M 0.1 -0.42 L 0.46 -0.32")                          // arm on the reins
+            fill("#166534", "C 0.52 -0.3 0.09")
+            stroke("#b91c1c", 0.17, "M 0.24 -0.5 L 0.64 -0.86")                          // waving arm
+            stroke("#f8fafc", 0.19, "M 0.63 -0.85 L 0.66 -0.88")
+            fill("#166534", "C 0.74 -0.96 0.12")
+            stroke("#fbbf24", 0.08, "M -1 0.42 Q -1.04 0.62 -0.8 0.62 L 0.7 0.62 Q 1.2 0.62 1.16 0.2 Q 1.12 0.02 0.96 0.1") // runner
+            stroke("#fbbf24", 0.06, "M -0.5 0.34 L -0.5 0.62 M 0.35 0.34 L 0.35 0.62")
+            add("#dc2626", nil, 0, SleighArt.body, "#ef4444", 14)
+            fill("#b91c1c", "M -0.87 0.16 L 0.9 0.16 Q 0.8 0.34 0.5 0.34 L -0.72 0.34 Z")
+            stroke("#fbbf24", 0.06, SleighArt.body)
+            push(-0.05, 0.02, 0, 1)                                                      // gold snowflake
+            stroke("#fde68a", 0.045, "M -0.17 0 L 0.17 0 M -0.085 -0.147 L 0.085 0.147 M -0.085 0.147 L 0.085 -0.147")
+            pop()
+            pop()
+
+            // --- Reins: Santa's mitten -> each harness -> Rudolph ---
+            stroke("#fbbf24", 0.04, "M -1.04 -0.19 Q -0.4 -0.3 0.25 -0.06 L 1.12 -0.12 L 2 -0.24")
+
+            // --- The team: the far-side partners first, then the near side ---
+            let team = SleighArt.team
+            for i in 0..<(team.count - 1) {
+                push(team[i].0 + 0.14, team[i].1 - 0.17, team[i].2, SleighArt.reindeerScale)
+                reindeer(far: true, redNose: false)
+                stroke(gear, 0.1, "M 0.26 -0.27 Q 0.4 0 0.3 0.27")
+                pop()
+            }
+            for i in 0..<team.count {
+                push(team[i].0, team[i].1, team[i].2, SleighArt.reindeerScale)
+                reindeer(far: false, redNose: i == team.count - 1)
+                reindeerGear()
+                pop()
+            }
+
+            pop()
+        }
+    }
+}

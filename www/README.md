@@ -49,6 +49,9 @@ Sound effects (from [Pixabay](https://pixabay.com/)):
   synthesised by `tools/compose-cookie-quest-music.py` (edit the note tables there and re-run
   it to change the tune; it writes the web and iOS copies)
   (16 bars, 104 BPM, E-B-C#m-A); loops while the menu is up and stops when a mission starts
+- `sounds/ice-crack.m4a` and `sounds/ice-shatter.m4a` — the Christmas level's freeze crack and
+  the crumble of a ship frozen solid, synthesised by `tools/compose-ice-sounds.py` (re-run it to
+  change them; it writes the web and iOS copies)
 
 Both music loops are decoded once and looped by the Web Audio API (sample-accurate, never
 runs out); if that is unavailable they fall back to a looping `<audio>` element with an
@@ -225,16 +228,52 @@ iOS parity harness stubs). From the repo root:
 
 During **Christmas week (December 18–26, by the player's own clock)** a second doorway joins the
 cookie: a glowing snowflake drifts across the screen 10 to 30 seconds into every local run started
-on **Medium** (the level lives in Medium mode, as the cookie quest lives in Hard; never online). Touch it and the field clears into the **Christmas level**, SNOWFALL:
-catch **20 falling presents in 45 s** (50 points each; the magnet pulls them; every 5th patches
-the hull by 10%) while snowflake asteroids fall — they hit like asteroids and can be shot for 20
-with the W orb that drops in at the start. The cookie quest's music plays.
+on **Medium** (the level lives in Medium mode, as the cookie quest lives in Hard; never online). Touch it and the field clears into the **Christmas level**, BLIZZARD:
+catch **30 falling presents in 40 s** (50 points each; the magnet pulls them; every 5th patches
+the hull by 10%) through a thick, fast fall of snowflake asteroids, which can be shot for 20
+with the W orb that drops in at the start. The cookie quest's music plays. The numbers live in
+`XMAS_LEVELS` / `XMAS_SNOW_SPEED` in `game.js`; the present and snowflake rates are tuned for a
+screen 800 px wide and scale with the width, so a phone and a desktop get the same crowding.
 
-Running out of time drops you back into the normal run with no prize. Catching all 20 pays
+**Freezing.** A snowflake does no hull damage: each hit freezes another third of the ship (ice
+creeps up from the tail, with a crack — `sounds/ice-crack.m4a`). The third hit (`FREEZE_STAGES`)
+freezes it solid: the ship turns into ice chunks that crumble away from the tail up
+(`sounds/ice-shatter.m4a`) and the run is over — in a duo both ships crumble. A shield still absorbs a hit and overthrusters
+still ram snowflakes aside. The ice melts when the level ends.
+
+Running out of time drops you back into the normal run with no prize. Catching all 30 pays
 **500 coins** (Star Fire / Money Storm multipliers apply) and unlocks the secret **Santa Sleigh**
-skin, which swaps the rocket for Santa in a sleigh pulled by three reindeer (Rudolph in front).
-Like the cookie skins it can't be bought and isn't free for developers. `localStorage` remembers
-the win under `neon_nebula_xmas_quest`; beating the level again pays the coins again.
+skin. Like the cookie skins it can't be bought and isn't free for developers. `localStorage`
+remembers the win under `neon_nebula_xmas_quest`; beating the level again pays the coins again.
+
+**The Santa Sleigh.** The skin swaps the rocket for a side view of Santa waving from a red and
+gold sleigh, pulled up and to the right by Rudolph and two pairs of reindeer. It has **no
+exhaust**: the reindeer wear the equipped fire instead. Every reindeer gets a harness in the
+fire's color, plus one item for the fire's power:
+
+| Fire power | The reindeer wear |
+| --- | --- |
+| armor (Iron Forge) | steel barding, a neck plate and a plumed helmet |
+| fast (the speed fires) | winged speed boots on every hoof |
+| slow | a snail shell on the back |
+| fragile | half an eggshell for a hat |
+| spin | a propeller beanie |
+| wobble | a dizzy swirl and stars over the head |
+| mirror | mirrored shades |
+| tiny | a little bow |
+| giant | a spiked collar |
+| bouncy | springs under the hooves |
+| magnet | a horseshoe magnet on the back |
+| lucky | a night-blue blanket with a gold star |
+| jackpot | a crown, and a blanket with a gold coin |
+| none | a saddle blanket in the fire's color (rainbow stripes for Rainbow Fire) |
+
+The whole picture is one list of shapes built by `santaSleighShapes(R, flame)` in `game.js`
+(exported on `NeonNebula`). The game canvas, the Tailor card, the home rocket and the flyby all
+play that list, and the iOS app's `SleighArt.swift` is a line-for-line twin checked against it by
+a test — change the path strings in both or in neither. The fire's powers and its thruster
+sparks work as on any ship; only the exhaust drawing is replaced. A freezing sleigh's ice lies
+along the team, from the back of the sleigh to Rudolph (`SLEIGH_ICE`).
 
 If both doorways are due in the same run, catching one makes the other wait until that quest is
 over. Lead developers can find the snowflake on any day of the year so the level can be worked

@@ -39,8 +39,13 @@ final class RecordingDelegate: GameEngineDelegate {
     var questCompletes = 0
     var questCompleteKinds: [QuestKind] = []
     var questEvents: [String] = []
+    /// Christmas level: the stage of every part-freeze, and the shatters.
+    var freezes: [Int] = []
+    var shatters = 0
 
     func engine(_ engine: GameEngine, gameOverWithScore score: Int) { gameOverScore = score }
+    func engine(_ engine: GameEngine, didFreezeShipToStage stage: Int) { freezes.append(stage) }
+    func engineDidShatter(_ engine: GameEngine) { shatters += 1 }
     func engine(_ engine: GameEngine, scoreDidChange score: Int) { scores.append(score) }
     func engine(_ engine: GameEngine, healthDidChange health: Int) { healths.append(health) }
     func engine(_ engine: GameEngine, difficultyDidChange difficulty: Double) { difficulties.append(difficulty) }

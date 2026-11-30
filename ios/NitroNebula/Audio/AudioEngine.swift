@@ -1,7 +1,7 @@
 import AVFoundation
 import Foundation
 
-/// The app's mixer (ui.js:496-720): two music loops, three effects, the
+/// The app's mixer (ui.js:496-720): the music loops, five effects, the
 /// Settings sliders, and the session plumbing the web doesn't need —
 /// interruptions (a phone call) and route changes (headphones unplugged).
 @MainActor
@@ -11,6 +11,8 @@ final class AudioEngine {
     static let newHighLevel: Float = 0.8
     static let deathLevel: Float = 0.9
     static let hitLevel: Float = 0.7
+    static let iceCrackLevel: Float = 0.85
+    static let iceShatterLevel: Float = 0.95
     static let deathTail: TimeInterval = 3
     static let hitTail: TimeInterval = 2
 
@@ -23,6 +25,11 @@ final class AudioEngine {
     let fanfare = SoundEffect(resource: "new-high-score", ext: "mp3", level: AudioEngine.newHighLevel)
     let death = SoundEffect(resource: "crash-death", ext: "mp3", level: AudioEngine.deathLevel, tail: AudioEngine.deathTail)
     let hit = SoundEffect(resource: "asteroid-hit", ext: "mp3", level: AudioEngine.hitLevel, tail: AudioEngine.hitTail)
+    /// Christmas level: a snowflake freezes part of the ship (a sharp crack),
+    /// and the ship frozen solid crumbles to pieces (ui.js playFreezeSound /
+    /// playShatterSound). Synthesised by tools/compose-ice-sounds.py.
+    let iceCrack = SoundEffect(resource: "ice-crack", ext: "m4a", level: AudioEngine.iceCrackLevel)
+    let iceShatter = SoundEffect(resource: "ice-shatter", ext: "m4a", level: AudioEngine.iceShatterLevel)
 
     /// Headphones were unplugged (or another output vanished): the app
     /// pauses the mission so the pilot isn't caught out by sudden silence.
@@ -60,8 +67,9 @@ final class AudioEngine {
         let missing = [("background-music.m4a", bgMusic.isLoaded), ("home-music.m4a", homeMusic.isLoaded),
                        ("cookie-quest-music.m4a", questMusic.isLoaded),
                        ("new-high-score.mp3", fanfare.isLoaded), ("crash-death.mp3", death.isLoaded),
-                       ("asteroid-hit.mp3", hit.isLoaded)].filter { !$0.1 }.map(\.0)
-        NSLog("AudioEngine: %d/6 sound files loaded%@", 6 - missing.count,
+                       ("asteroid-hit.mp3", hit.isLoaded),
+                       ("ice-crack.m4a", iceCrack.isLoaded), ("ice-shatter.m4a", iceShatter.isLoaded)].filter { !$0.1 }.map(\.0)
+        NSLog("AudioEngine: %d/8 sound files loaded%@", 8 - missing.count,
               missing.isEmpty ? "" : " — missing: " + missing.joined(separator: ", "))
         #endif
     }
@@ -80,7 +88,7 @@ final class AudioEngine {
         bgMusic.setVolume(scale: music, muted: music == 0)
         homeMusic.setVolume(scale: music, muted: music == 0)
         questMusic.setVolume(scale: music, muted: music == 0)
-        for effect in [fanfare, death, hit] { effect.setVolume(scale: sfx, muted: sfx == 0) }
+        for effect in [fanfare, death, hit, iceCrack, iceShatter] { effect.setVolume(scale: sfx, muted: sfx == 0) }
     }
 
     // MARK: Music (ui.js:643-661)
@@ -123,6 +131,13 @@ final class AudioEngine {
 
     func playHit() { hit.play() }
     func playDeath() { death.play() }
+    /// Part of the ship froze: the crack restarts on every hit.
+    func playIceCrack() { iceCrack.play() }
+    /// Frozen solid: the crumble takes over from any crack still ringing.
+    func playIceShatter() {
+        iceCrack.stop()
+        iceShatter.play()
+    }
 
     func playFanfare() {
         fanfare.stop()

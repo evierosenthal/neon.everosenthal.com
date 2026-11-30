@@ -24,9 +24,34 @@ public struct Player: Hashable, Codable, Sendable {
     public var vy: Double = 0
     public var radius: Double = GameConstants.playerRadius
     public var color: CSSColor
+    /// Parts of the ship frozen by snowflake hits in the Christmas level
+    /// (0 ... GameConstants.freezeStages).
+    public var frozen = 0
 
     public init(id: PilotID, x: Double, y: Double, color: CSSColor) {
         self.id = id; self.x = x; self.y = y; self.color = color
+    }
+}
+
+/// One chunk of a ship that froze solid (createIceShard): it waits `delay`
+/// frames, then hops, drops and tumbles for `life` frames.
+public struct IceShard: Hashable, Codable, Sendable {
+    public var x: Double
+    public var y: Double
+    public var vx: Double
+    public var vy: Double
+    public var rotation: Double
+    public var spin: Double
+    public var size: Double
+    /// Corners (3...5), at GameConstants.iceShardRadii x `size`.
+    public var sides: Int
+    public var delay: Int
+    public var life: Int
+
+    public init(x: Double, y: Double, vx: Double, vy: Double, rotation: Double, spin: Double,
+                size: Double, sides: Int, delay: Int, life: Int) {
+        self.x = x; self.y = y; self.vx = vx; self.vy = vy; self.rotation = rotation; self.spin = spin
+        self.size = size; self.sides = sides; self.delay = delay; self.life = life
     }
 }
 

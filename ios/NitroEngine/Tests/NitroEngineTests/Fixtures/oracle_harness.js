@@ -74,7 +74,9 @@ var __frame = 0;
 Date.now = function () { return (1000 / 60) * __frame; };
 
 var __events = { score: 0, health: 100, difficulty: 0, deaths: 0, hits: 0, gameOver: null,
-  questComplete: 0, questEvents: [] };
+  questComplete: 0, questEvents: [],
+  // Christmas level: the freeze stages reported so far, and ships frozen solid
+  freezes: [], shatters: 0 };
 var __callbacks = {
   onGameOver: function (sc) { __events.gameOver = sc; },
   onScoreUpdate: function (v) { __events.score = v; },
@@ -82,6 +84,8 @@ var __callbacks = {
   onDifficultyUpdate: function (v) { __events.difficulty = v; },
   onDeath: function () { __events.deaths++; },
   onHit: function () { __events.hits++; },
+  onFreeze: function (stage) { __events.freezes.push(stage); },
+  onShatter: function () { __events.shatters++; },
   // Quests: fired once when the last level is won; 'event:level' notices
   // (the Christmas level's carry a ':xmas' suffix)
   onQuestComplete: function () { __events.questComplete++; },
@@ -115,5 +119,8 @@ function __snapshot(game) {
     snowflakeSpawnFrame: pos.snowflakeSpawnFrame, snowflake: pos.snowflake,
     questCookies: pos.questCookies, boss: pos.boss, suns: pos.suns, asteroids: pos.asteroids,
     weapon: pos.weapon, powerUps: pos.powerUps,
+    // Christmas level: freezing (p1/p2 carry `frozen`) and the ice chunks
+    freezes: __events.freezes, shatters: __events.shatters,
+    shattered: pos.shattered, shards: pos.shards,
     questComplete: __events.questComplete, questEvents: __events.questEvents });
 }

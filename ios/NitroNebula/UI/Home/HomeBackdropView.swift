@@ -50,7 +50,8 @@ struct HomeBackdropView: View {
                         let st = stars.date.timeIntervalSince(scene.epoch)
                         Canvas { ctx, size in
                             if motion { scene.advance(to: st, width: size.width) }
-                            scene.draw(in: &ctx, size: size, time: st, skin: GearCatalog.skin(id: app.loadout1.skin), motion: motion)
+                            scene.draw(in: &ctx, size: size, time: st, skin: GearCatalog.skin(id: app.loadout1.skin),
+                                       flame: GearCatalog.flame(id: app.loadout1.flame), motion: motion)
                         }
                     }
                     .offset(x: -14 * parallax.x, y: -10 * parallax.y)

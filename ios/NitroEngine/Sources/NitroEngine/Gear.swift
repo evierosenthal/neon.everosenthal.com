@@ -5,7 +5,8 @@ import Foundation
 // The catalog itself lives in GearCatalog.swift.
 
 /// `skin.shape` (ui.js): a skin that replaces the rocket's body with other
-/// art. `sleigh` is Santa's sleigh pulled by three reindeer.
+/// art. `sleigh` is Santa's sleigh pulled by Rudolph and two pairs of
+/// reindeer, seen from the side (SleighArt).
 public enum SkinShape: String, Codable, Sendable, CaseIterable {
     case sleigh
 }

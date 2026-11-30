@@ -232,13 +232,40 @@ extension GameEngine {
     }
 
     /// createSnowAsteroid: a burnt cookie in everything but looks (style /
-    /// tint snow, icy debris), so the randoms are createBurntCookie's 17.
+    /// tint snow, icy debris) and what a hit does (freezeShip), so the
+    /// randoms are createBurntCookie's 17. It falls xmasSnowSpeed faster.
     func createSnowAsteroid(width: Double, height: Double) -> Asteroid {
         var a = createBurntCookie(width: width, height: height)
         a.color = GameConstants.snowColor
         a.style = .snow
         a.tint = .snow
+        a.vx *= GameConstants.xmasSnowSpeed
+        a.vy *= GameConstants.xmasSnowSpeed
         return a
+    }
+
+    /// createIceShard: one chunk of a ship that froze solid. The chunks start
+    /// packed in the hull's footprint — 3 columns x 6 rows, the nose row
+    /// narrower — and let go from the tail up (`delay` frames). Randoms, in
+    /// order: 1 size, 2 x jitter, 3 y jitter, 4 vx, 5 vy, 6 rotation, 7 spin,
+    /// 8 corners, 9 delay jitter.
+    func createIceShard(ship: Player, index: Int) -> IceShard {
+        let R = ship.radius
+        let rows = GameConstants.iceShardCount / 3
+        let col = Double(index % 3 - 1)          // -1, 0, 1
+        let row = index / 3                      // 0 (nose) ... rows - 1 (tail)
+        let taper = row == 0 ? 0.45 : 1.0
+        let size = R * (0.34 + random() * 0.22)                                                        // 1
+        let x = ship.x + col * R * 0.52 * taper + (random() - 0.5) * R * 0.2                           // 2
+        let y = ship.y + (-1.3 + Double(row) * (2.4 / Double(rows - 1))) * R + (random() - 0.5) * R * 0.2 // 3
+        let vx = col * 0.9 + (random() - 0.5) * 1.6                                                    // 4
+        let vy = -(0.5 + random() * 2.2)                                                               // 5
+        let rotation = random() * Double.pi * 2                                                        // 6
+        let spin = (random() - 0.5) * 0.36                                                             // 7
+        let sides = 3 + Int((random() * 3).rounded(.down))                                             // 8
+        let delay = (rows - 1 - row) * 5 + Int((random() * 10).rounded(.down))                         // 9
+        return IceShard(x: x, y: y, vx: vx, vy: vy, rotation: rotation, spin: spin,
+                        size: size, sides: sides, delay: delay, life: GameConstants.iceShardLife)
     }
 
     /// game.js:544-563. A crumb fired by the Giant Cookie: a small burnt

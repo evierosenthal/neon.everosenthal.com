@@ -9,7 +9,7 @@ struct HomeRocket: View {
     @State private var bob = false
 
     var body: some View {
-        GearPreview(tab: .skins, id: app.loadout1.skin)
+        GearPreview(tab: .skins, id: app.loadout1.skin, flameId: app.loadout1.flame)
             .frame(width: 52, height: 83)
             .shadow(color: NeonColors.cyan400.opacity(0.45), radius: 6)
             .offset(y: bob ? -9 : 0)

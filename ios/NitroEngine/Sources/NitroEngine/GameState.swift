@@ -43,6 +43,10 @@ public struct GameState: Hashable, Codable, Sendable {
     public var snowflakeSpawnFrame = -1
     /// The drifting snowflake while it is on screen.
     public var snowflake: DriftingSnowflake? = nil
+    /// The run ended with a ship frozen solid (startShatterSequence).
+    public var shattered = false
+    /// Its ice chunks, see createIceShard().
+    public var shards: [IceShard] = []
     /// The active quest, see startQuest() in Quest.swift.
     public var quest: QuestState? = nil
 

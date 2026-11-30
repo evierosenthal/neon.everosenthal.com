@@ -77,7 +77,7 @@ final class OracleParityTests: XCTestCase {
     }
 
     struct OracleFrame: Decodable {
-        struct Pos: Decodable { var x, y, vx, vy: Double }
+        struct Pos: Decodable { var x, y, vx, vy: Double; var frozen: Int }
         struct Pt: Decodable { var x, y: Double }
         struct Quest: Decodable { var kind: String; var level: Int; var phase: String; var collected: Int; var timer: Int; var bossHp: Int? }
         struct Boss: Decodable { var x, y, vx, vy: Double; var hp: Int }
@@ -106,6 +106,12 @@ final class OracleParityTests: XCTestCase {
         var asteroids: [Ast]
         var questComplete: Int
         var questEvents: [String]
+        // Christmas level: freezing and the ice chunks of a shattered ship
+        struct Shard: Decodable { var x, y: Double; var delay, sides: Int }
+        var freezes: [Int]
+        var shatters: Int
+        var shattered: Bool
+        var shards: [Shard]
     }
 
     /// Press/release the keys for a steering vector. Solo/CPU: arrows; local
@@ -185,6 +191,7 @@ final class OracleParityTests: XCTestCase {
                 ok = false
             }
             ok = sameQuest(oracle, mine, delegate, "\(scenario.name) frame \(frame)", file: file, line: line) && ok
+            ok = sameIce(oracle, mine, delegate, "\(scenario.name) frame \(frame)", file: file, line: line) && ok
             if !ok {
                 mismatches += 1
                 if mismatches > 3 { break }
@@ -278,6 +285,32 @@ final class OracleParityTests: XCTestCase {
         }
         if o.questComplete != d.questCompletes || o.questEvents != d.questEvents {
             fail("quest callbacks js \(o.questComplete) \(o.questEvents) swift \(d.questCompletes) \(d.questEvents)")
+        }
+        return ok
+    }
+
+    /// The Christmas level's freezing: frozen parts per ship, the onFreeze /
+    /// onShatter callbacks so far, and the ice chunks of a shattered ship
+    /// (positions to 0.1, their release delay and corner count).
+    func sameIce(_ o: OracleFrame, _ m: GameEngine.DebugPositions, _ d: RecordingDelegate, _ tag: String,
+                 file: StaticString, line: UInt) -> Bool {
+        var ok = true
+        func fail(_ msg: String) { XCTFail("\(tag): \(msg)", file: file, line: line); ok = false }
+        if o.p1?.frozen != m.frozen1 || o.p2?.frozen != m.frozen2 {
+            fail("frozen js \(String(describing: o.p1?.frozen))/\(String(describing: o.p2?.frozen)) swift \(m.frozen1)/\(String(describing: m.frozen2))")
+        }
+        if o.freezes != d.freezes || o.shatters != d.shatters {
+            fail("freeze callbacks js \(o.freezes) \(o.shatters) swift \(d.freezes) \(d.shatters)")
+        }
+        if o.shattered != m.shattered { fail("shattered js \(o.shattered) swift \(m.shattered)") }
+        if o.shards.count != m.shards.count {
+            fail("ice chunk count js \(o.shards.count) swift \(m.shards.count)")
+        } else {
+            for (i, (a, b)) in zip(o.shards, m.shards).enumerated()
+            where abs(a.x - b.x) > 0.1 || abs(a.y - b.y) > 0.1 || a.delay != b.delay || a.sides != b.sides {
+                fail("ice chunk \(i) js (\(a.x), \(a.y), delay \(a.delay), \(a.sides) sides) swift (\(b.x), \(b.y), delay \(b.delay), \(b.sides) sides)")
+                break
+            }
         }
         return ok
     }
@@ -600,17 +633,23 @@ final class OracleParityTests: XCTestCase {
 
     /// "fail path": an Easy run in Christmas week. The snowflake is aimed at
     /// the ship, which catches it, then dodges presents and snowflake
-    /// asteroids for the level's 2700 frames -> "TIME'S UP" -> the run resumes.
+    /// asteroids for the level's 2400 frames (a snowflake still clips it and
+    /// freezes one part) -> "TIME'S UP", the ice melts -> the run resumes.
     func testXmasLevelFailParity() throws {
         let delegateRef = RecordingDelegateBox()
         var framesSinceEnd = 0
         var sawSnow = false
+        var maxFrozen = 0, frozenAfterTheLevel = -1
         try run(Scenario(name: "xmas level fail", frames: 4200, seed: 8,
                          input: OracleParityTests.cookieQuestFailSteering,
                          stopWhen: { positions, delegate in
                              delegateRef.delegate = delegate
                              if positions.asteroids.contains(where: { $0.style == .snow }) { sawSnow = true }
-                             if delegate.questEvents.contains("failed:1:xmas") && positions.quest == nil { framesSinceEnd += 1 }
+                             maxFrozen = max(maxFrozen, positions.frozen1)
+                             if delegate.questEvents.contains("failed:1:xmas") {
+                                 if frozenAfterTheLevel < 0 { frozenAfterTheLevel = positions.frozen1 }
+                                 if positions.quest == nil { framesSinceEnd += 1 }
+                             }
                              return framesSinceEnd > 60
                          }) { c in
             c.initialDifficulty = 0.3
@@ -624,9 +663,14 @@ final class OracleParityTests: XCTestCase {
         XCTAssertEqual(delegate.questCompletes, 0)
         XCTAssertTrue(sawSnow, "snowflake asteroids fell during the level")
         XCTAssertNil(delegate.gameOverScore, "ship survived the level")
+        XCTAssertTrue((1..<GameConstants.freezeStages).contains(maxFrozen), "part of the ship froze, not all of it (\(maxFrozen))")
+        XCTAssertEqual(delegate.freezes, Array(1...max(1, maxFrozen)))
+        XCTAssertEqual(frozenAfterTheLevel, 0, "the ice melts when the clock runs out")
+        XCTAssertEqual(delegate.shatters, 0)
+        XCTAssertEqual(delegate.hits, 0, "a snowflake hit is not a hull hit")
     }
 
-    /// "win path": a Medium run with the Magnet Muzzle catches 20 presents;
+    /// "win path": a Medium run with the Magnet Muzzle catches 30 presents;
     /// the run stops when the MERRY CHRISTMAS banner ends.
     func testXmasLevelWinParity() throws {
         let delegateRef = RecordingDelegateBox()
@@ -647,6 +691,83 @@ final class OracleParityTests: XCTestCase {
         XCTAssertEqual(delegate.questCompleteKinds, [.xmas], "the Christmas level completed once")
         XCTAssertEqual(delegate.questEvents, ["start:1:xmas", "levelWon:1:xmas"])
         XCTAssertNil(delegate.gameOverScore, "ship survived the win path")
+        XCTAssertEqual(delegate.shatters, 0)
+    }
+
+    /// "Frozen solid" steering: catch the snowflake, then fly straight into
+    /// the nearest snowflake asteroid until the ship shatters.
+    static func xmasShatterSteering(_ d: GameEngine.DebugPositions) -> PilotInput {
+        let p = d.p1!
+        var dx = 0.0, dy = 0.0
+        if let q = d.quest {
+            if q.phase == .play && !d.shattered {
+                var best = Double.infinity
+                for a in d.asteroids {
+                    let ax = a.x + a.vx * 8, ay = a.y + a.vy * 8
+                    let dist = abs(ax - p.x) + abs(ay - p.y)
+                    if dist < best { best = dist; dx = ax - p.x; dy = ay - p.y }
+                }
+            }
+        } else {
+            let pre = preQuestTarget(d, p: p)
+            dx = pre.x - p.x
+            dy = pre.y - p.y
+        }
+        return keys(dx: dx, dy: dy)
+    }
+
+    /// "frozen solid": three snowflake hits freeze the ship part by part; the
+    /// third shatters it into ice chunks, which crumble for shatterFrames
+    /// before game over. Chunk for chunk the same as game.js.
+    func testXmasFrozenSolidParity() throws {
+        let delegateRef = RecordingDelegateBox()
+        var mostShards = 0
+        try run(Scenario(name: "xmas frozen solid", frames: 6000, seed: 8,
+                         input: OracleParityTests.xmasShatterSteering,
+                         stopWhen: { positions, delegate in
+                             delegateRef.delegate = delegate
+                             mostShards = max(mostShards, positions.shards.count)
+                             return delegate.gameOverScore != nil
+                         }) { c in
+            c.initialDifficulty = 0.62
+            c.controlModePreference = .keyboard
+            c.holiday = .xmas
+            c.snowflakeSpawnFrame = 120
+            c.snowflakeAimAtShip = true
+        })
+        let delegate = try XCTUnwrap(delegateRef.delegate)
+        XCTAssertEqual(delegate.questEvents, ["start:1:xmas"])
+        XCTAssertEqual(delegate.freezes, [1, 2])
+        XCTAssertEqual(delegate.shatters, 1)
+        XCTAssertEqual(delegate.deaths, 0, "the crumble replaces the explosion")
+        XCTAssertEqual(delegate.hits, 0)
+        XCTAssertEqual(mostShards, GameConstants.iceShardCount)
+        XCTAssertNotNil(delegate.gameOverScore, "frozen solid ends the run")
+    }
+
+    /// The same with two pilots on one device: pilot 1 flies into the
+    /// snowflakes, and once a ship is frozen solid both crumble.
+    func testXmasFrozenSolidDuoParity() throws {
+        let delegateRef = RecordingDelegateBox()
+        var mostShards = 0
+        try run(Scenario(name: "xmas frozen solid duo", frames: 6000, seed: 5,
+                         input: OracleParityTests.xmasShatterSteering,
+                         stopWhen: { positions, delegate in
+                             delegateRef.delegate = delegate
+                             mostShards = max(mostShards, positions.shards.count)
+                             return delegate.gameOverScore != nil
+                         }) { c in
+            c.initialDifficulty = 0.62
+            c.isLocalMultiplayer = true
+            c.holiday = .xmas
+            c.snowflakeSpawnFrame = 120
+            c.snowflakeAimAtShip = true
+        })
+        let delegate = try XCTUnwrap(delegateRef.delegate)
+        XCTAssertEqual(delegate.questEvents, ["start:1:xmas"])
+        XCTAssertEqual(delegate.shatters, 1)
+        XCTAssertEqual(delegate.deaths, 0)
+        XCTAssertEqual(mostShards, GameConstants.iceShardCount * 2, "both ships crumble")
     }
 
     /// "two doorways": a Hard run in Christmas week. The cookie is caught

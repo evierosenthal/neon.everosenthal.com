@@ -43,6 +43,76 @@ extension GameEngine {
         s.shipsDestroyed = true // stop drawing the ships — they're debris now
     }
 
+    /// freezeShip: a snowflake asteroid hit an unshielded ship — one more part
+    /// of it freezes (drawn by Renderer.drawShipIce). The last part freezes
+    /// it solid and it shatters. Randoms, in order: the ring's 14 particles,
+    /// 10 createParticle, then the "FROZEN n/3" text id — or, on the last
+    /// part, startShatterSequence's.
+    func freezeShip(_ id: PilotID) {
+        let stages = GameConstants.freezeStages
+        if id == .player2, s.player2 != nil {
+            s.player2!.frozen = min(stages, s.player2!.frozen + 1)
+        } else {
+            s.player.frozen = min(stages, s.player.frozen + 1)
+        }
+        let p = (id == .player2 ? s.player2 : nil) ?? s.player
+        createShockwaveRing(x: p.x, y: p.y, color: GameConstants.snowColor, count: 14)
+        for _ in 0..<10 { s.particles.append(createParticle(x: p.x, y: p.y, color: GameConstants.snowWhite)) }
+        if p.frozen >= stages {
+            startShatterSequence(frozenPlayer: p)
+            return
+        }
+        shake = 14
+        addFloatingText(x: p.x, y: p.y, text: "FROZEN \(p.frozen)/\(stages)", color: GameConstants.snowColor, scale: 1.25)
+        delegate?.engine(self, didFreezeShipToStage: p.frozen)
+    }
+
+    /// startShatterSequence: frozen solid, the ship (both ships in a duo)
+    /// becomes a block of ice chunks that crumbles away — the chunks let go
+    /// from the tail up, hop, drop and tumble (updateDeathSequence) — and
+    /// then it is game over, as for any destroyed hull. Fires
+    /// engineDidShatter instead of engineDidStartDeath. Randoms, in order:
+    /// per ship two rings (18 + 12 particles) and iceShardCount shards
+    /// (createIceShard's 9 each); then the "FROZEN SOLID" text id.
+    func startShatterSequence(frozenPlayer: Player) {
+        if s.dying { return }
+        s.dying = true
+        s.shattered = true
+        s.deathTimer = GameConstants.shatterFrames
+        shake = 26
+        delegate?.engineDidShatter(self)
+        s.player.frozen = GameConstants.freezeStages
+        s.player2?.frozen = GameConstants.freezeStages
+        let ships: [Player?] = [s.player, s.player2]
+        for maybe in ships {
+            guard let ship = maybe else { continue }
+            createShockwaveRing(x: ship.x, y: ship.y, color: GameConstants.snowColor, count: 18)
+            createShockwaveRing(x: ship.x, y: ship.y, color: GameConstants.snowWhite, count: 12)
+            for i in 0..<GameConstants.iceShardCount { s.shards.append(createIceShard(ship: ship, index: i)) }
+        }
+        addFloatingText(x: frozenPlayer.x, y: frozenPlayer.y - 46, text: "FROZEN SOLID", color: GameConstants.snowWhite, scale: 1.4)
+        s.shipsDestroyed = true // the ships are ice chunks now
+    }
+
+    /// endSnowstorm: the Christmas level is over (won or timed out) — the
+    /// snowflake asteroids still falling melt away, each bursting into 6
+    /// particles (createParticle; last asteroid first, as game.js walks the
+    /// array backwards), and the ships thaw, so nothing can freeze a ship
+    /// during the banners or back in the nebula.
+    func endSnowstorm() {
+        var i = s.asteroids.count - 1
+        while i >= 0 {
+            let a = s.asteroids[i]
+            if a.style == .snow {
+                for _ in 0..<6 { s.particles.append(createParticle(x: a.x, y: a.y, color: a.color)) }
+                s.asteroids.remove(at: i)
+            }
+            i -= 1
+        }
+        s.player.frozen = 0
+        s.player2?.frozen = 0
+    }
+
     /// game.js:1097-1128
     func updateDeathSequence() {
         // Aftermath only: debris flies, rings expand, asteroids keep drifting.
@@ -68,6 +138,21 @@ extension GameEngine {
             s.floatingTexts[ft].alpha = max(0, Double(s.floatingTexts[ft].life) / 60)
             if s.floatingTexts[ft].life <= 0 { s.floatingTexts.remove(at: ft) }
             ft -= 1
+        }
+        // A ship that froze solid: its ice chunks wait their turn, then fall
+        var si = s.shards.count - 1
+        while si >= 0 {
+            defer { si -= 1 }
+            if s.shards[si].delay > 0 {
+                s.shards[si].delay -= 1
+                continue
+            }
+            s.shards[si].vy += GameConstants.iceShardGravity
+            s.shards[si].x += s.shards[si].vx
+            s.shards[si].y += s.shards[si].vy
+            s.shards[si].rotation += s.shards[si].spin
+            s.shards[si].life -= 1
+            if s.shards[si].life <= 0 || s.shards[si].y > worldSize.height + 40 { s.shards.remove(at: si) }
         }
         if shake > 0 { shake *= 0.9 }
 

@@ -94,11 +94,25 @@ set `NEON_COOKIE_FRAME` / `NEON_COOKIE_AIM=1` the same way. Debug builds only.
 
 During Christmas week (December 18–26, the device's clock) a snowflake also
 drifts across local runs started on Medium, 10–30 s in. Catching it starts
-the Christmas level: catch 20 falling presents in 45 s while snowflake
-asteroids fall. Winning pays 500 coins and unlocks the secret `santa` skin
-(`shape: .sleigh` — the renderer draws Santa's sleigh and three reindeer
-instead of the rocket; `Renderer+Xmas.swift`, and `GearArt` for the Tailor
-card); the win is stored under `neon_nebula_xmas_quest` like the web. Lead
+the Christmas level, BLIZZARD: catch 30 falling presents in 40 s through a
+thick fall of snowflake asteroids. A snowflake does no hull damage: each hit
+freezes another third of the ship (`engine(_:didFreezeShipToStage:)`, a crack
+— `ice-crack.m4a`), and the third freezes it solid: it crumbles into ice
+chunks (`engineDidShatter(_:)`, `ice-shatter.m4a`) and the run is over. Both
+sounds come from `tools/compose-ice-sounds.py` at the repo root. Winning
+pays 500 coins and unlocks the secret `santa` skin (`shape: .sleigh`); the
+win is stored under `neon_nebula_xmas_quest` like the web.
+
+The Santa Sleigh is drawn instead of the rocket: a side view of Santa
+waving from his sleigh behind Rudolph and two pairs of reindeer. It has no
+exhaust — the reindeer wear the pilot's fire instead (armor for Iron Forge,
+winged boots for the speed fires, and so on; the table is in
+`www/README.md`). The picture is a list of shapes from
+`SleighArt.shapes(R:flame:)` in NitroEngine, a line-for-line twin of the
+web's `santaSleighShapes`; `SleighArtTests` runs the real `game.js` and
+compares the two lists for every fire, so change the path strings in both
+places or in neither. `Renderer+Xmas.swift` plays the list in the game and
+`GearArt` plays it on the Tailor card, the home rocket and the flyby. Lead
 developers can find the snowflake any day of the year, 3 s into every
 Medium run, aimed at their ship.
 The level reuses the quest machinery with `QuestState.kind == .xmas`;
@@ -191,6 +205,7 @@ iPhone 6.9" 2868×1320 (iPhone 17 Pro Max simulator, landscape) and iPad 13"
   (#88048), "Cinematic designed sci-fi whoosh spectral glide" by Rescopic
   Sound (#228310).
 - `background-music.m4a` and `home-music.m4a` are original compositions for
-  this game.
+  this game; `cookie-quest-music.m4a`, `ice-crack.m4a` and `ice-shatter.m4a`
+  are synthesised by the scripts in `tools/`.
 - GoogleSignIn-iOS, AppAuth-iOS, GTMAppAuth, GTMSessionFetcher,
   GoogleUtilities, Promises, AppCheckCore — Apache License 2.0.

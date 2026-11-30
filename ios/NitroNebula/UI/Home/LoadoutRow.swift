@@ -13,7 +13,7 @@ struct LoadoutRow: View {
                 let id = loadout[tab]
                 Button { app.openTailor(tab: tab, pilot: pilot) } label: {
                     HStack(spacing: 8) {
-                        GearPreview(tab: tab, id: id)
+                        GearPreview(tab: tab, id: id, flameId: loadout.flame)
                             .frame(width: 22, height: 35)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(tab.chipKind)

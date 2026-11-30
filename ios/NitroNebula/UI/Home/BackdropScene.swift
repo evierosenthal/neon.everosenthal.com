@@ -92,7 +92,7 @@ final class BackdropScene {
     // MARK: Drawing
 
     /// One frame. `motion == false` freezes the sky (Reduce Motion).
-    func draw(in ctx: inout GraphicsContext, size: CGSize, time t: TimeInterval, skin: Skin, motion: Bool) {
+    func draw(in ctx: inout GraphicsContext, size: CGSize, time t: TimeInterval, skin: Skin, flame: Flame? = nil, motion: Bool) {
         let w = size.width, h = size.height
         // Twinkling stars (star-twinkle: opacity .15→.9, scale .8→1.15)
         for s in stars {
@@ -180,8 +180,10 @@ final class BackdropScene {
             let x = -70 + (w + 140) * p
             var local = ctx
             local.translateBy(x: x, y: f.y * h)
-            local.rotate(by: .degrees(90))
-            GearArt.drawSkin(skin, in: &local, rect: CGRect(x: -23, y: -37, width: 46, height: 74))
+            // (the rocket art points up and is turned to face its way; the
+            // sleigh already flies to the right — styles.css .flyby-level)
+            if skin.shape != .sleigh { local.rotate(by: .degrees(90)) }
+            GearArt.drawSkin(skin, flame: flame, in: &local, rect: CGRect(x: -23, y: -37, width: 46, height: 74))
         }
     }
 

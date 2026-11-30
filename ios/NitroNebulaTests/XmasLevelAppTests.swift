@@ -1,4 +1,5 @@
 import XCTest
+import SwiftUI
 import NitroEngine
 @testable import NitroNebula
 
@@ -108,6 +109,30 @@ nonisolated final class XmasLevelAppTests: XCTestCase {
         XCTAssertFalse(app.audio.questMusicActive, "completion hands back to the mission loop")
     }
 
+    /// The two ice sounds are bundled, follow the effects slider, and the
+    /// engine's freeze / shatter callbacks reach them.
+    @MainActor func testIceSoundsAreBundledAndWired() {
+        let (app, _, _) = AppStateFixtures.makeApp(suite: suite)
+        XCTAssertTrue(app.audio.iceCrack.isLoaded, "ice-crack.m4a is bundled")
+        XCTAssertTrue(app.audio.iceShatter.isLoaded, "ice-shatter.m4a is bundled")
+        XCTAssertEqual(app.audio.iceCrack.level, 0.85)
+        XCTAssertEqual(app.audio.iceShatter.level, 0.95)
+
+        app.audio.applySettings(musicPercent: 50, sfxPercent: 0)
+        XCTAssertTrue(app.audio.iceCrack.muted)
+        XCTAssertTrue(app.audio.iceShatter.muted)
+        app.audio.applySettings(musicPercent: 50, sfxPercent: 40)
+        XCTAssertFalse(app.audio.iceCrack.muted)
+        XCTAssertEqual(app.audio.iceCrack.scale, 0.4)
+        XCTAssertEqual(app.audio.iceShatter.scale, 0.4)
+
+        app.engine(app.engine, didFreezeShipToStage: 1)
+        app.engine(app.engine, didFreezeShipToStage: 2)
+        app.engineDidShatter(app.engine)
+        XCTAssertFalse(app.audio.iceCrack.isPlaying, "the crumble cuts the crack off")
+        XCTAssertFalse(app.audio.death.isPlaying, "no crash boom when the ship freezes solid")
+    }
+
     @MainActor func testTheSnowflakeOnlyComesInChristmasWeek() {
         let (app, _, _) = AppStateFixtures.makeApp(suite: suite)
         XCTAssertNil(app.activeHoliday(now: date(2026, 11, 29)))
@@ -178,5 +203,49 @@ nonisolated final class XmasLevelAppTests: XCTestCase {
         app.startGame(difficulty: 1.3, mode: .single)
         XCTAssertEqual(app.pendingStart?.snowflakeSpawnFrame, 60, "the debug hook wins")
         XCTAssertEqual(app.pendingStart?.snowflakeAimAtShip, true)
+    }
+
+    /// The Santa Sleigh's card (Tailor, home rocket, loadout chip): the
+    /// game's own sleigh picture, its reindeer dressed in the pilot's fire.
+    @MainActor func testSleighCardWearsThePilotsFire() throws {
+        func card(_ flameId: String?) throws -> CGImage {
+            let view = GearPreview(tab: .skins, id: "santa", flameId: flameId).frame(width: 120, height: 192)
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = 2
+            let image = try XCTUnwrap(renderer.cgImage)
+            if let dir = ProcessInfo.processInfo.environment["RENDER_TEST_OUT"], !dir.isEmpty {
+                let url = URL(fileURLWithPath: dir, isDirectory: true).appendingPathComponent("card-santa-\(flameId ?? "none").png")
+                try? UIImage(cgImage: image).pngData()?.write(to: url)
+            }
+            return image
+        }
+        func bytes(_ image: CGImage) throws -> [UInt8] {
+            var px = [UInt8](repeating: 0, count: image.width * image.height * 4)
+            let ctx = try XCTUnwrap(CGContext(data: &px, width: image.width, height: image.height, bitsPerComponent: 8,
+                                              bytesPerRow: image.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            return px
+        }
+        let armor = try XCTUnwrap(GearCatalog.flames.first { $0.power == .armor })
+        let plain = try bytes(card(nil))
+        let classic = try bytes(card("classic"))
+        let plated = try bytes(card(armor.id))
+        // Something is drawn, and it fills a good part of the card
+        let painted = stride(from: 3, to: plain.count, by: 4).filter { plain[$0] > 128 }.count
+        XCTAssertGreaterThan(painted, plain.count / 4 / 25, "the sleigh is on the card")
+        XCTAssertEqual(plain, classic, "no fire is dressed like Classic Fire")
+        XCTAssertNotEqual(plated, classic, "\(armor.id) puts armor on the card's reindeer")
+        // No art is cut off: the card's outermost pixels stay empty
+        let w = 240, h = 384
+        XCTAssertEqual(plain.count, w * h * 4)
+        for x in 0..<w {
+            XCTAssertEqual(plain[(0 * w + x) * 4 + 3], 0, "top edge at \(x)")
+            XCTAssertEqual(plain[((h - 1) * w + x) * 4 + 3], 0, "bottom edge at \(x)")
+        }
+        for y in 0..<h {
+            XCTAssertEqual(plain[(y * w + 0) * 4 + 3], 0, "left edge at \(y)")
+            XCTAssertEqual(plain[(y * w + w - 1) * 4 + 3], 0, "right edge at \(y)")
+        }
     }
 }

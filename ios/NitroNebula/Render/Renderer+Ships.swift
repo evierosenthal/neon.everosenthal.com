@@ -25,6 +25,8 @@ extension Renderer {
         var animated: Bool
         /// The Santa Sleigh skin: a sleigh and reindeer instead of the rocket.
         var sleigh = false
+        /// The fire the sleigh's reindeer are dressed in (sleigh only).
+        var sleighFlame: Flame? = nil
     }
 
     static let defaultHullStops: [CSSColor] = ["#94a3b8", "#f1f5f9", "#e2e8f0", "#64748b"]
@@ -55,10 +57,12 @@ extension Renderer {
         let winCSS = skin?.window.flatMap { $0.count == 3 ? $0 : nil } ?? Renderer.defaultWindowStops
         let hullStops = hullCSS.map { Colors.rgba($0) }
         let winStops = winCSS.map { Colors.rgba($0) }
+        let sleigh = skin?.shape == .sleigh
         return ShipLook(accent: accent, finFill: finFill, noseFill: noseFill, stripeFill: stripeFill,
                         hullStops: hullStops, winStops: winStops,
                         skinId: skin?.id ?? "stock:\(p.color.css)", animated: skin?.animated ?? false,
-                        sleigh: skin?.shape == .sleigh)
+                        sleigh: sleigh,
+                        sleighFlame: sleigh ? (p.id == .player1 ? f.config.flame : f.config.flame2) : nil)
     }
 
     private func fillPart(_ path: CGPath, with fill: ShipFill, shadow: (blur: CGFloat, color: RGBA)?, _ ctx: CGContext) {
@@ -78,7 +82,7 @@ extension Renderer {
     func drawShipHull(_ p: Player, look: ShipLook, _ ctx: CGContext) {
         let R = CGFloat(p.radius)
         if look.sleigh {
-            drawSantaSleigh(R, accent: look.accent, ctx)
+            drawSantaSleigh(R, flame: look.sleighFlame, ctx)
             return
         }
         let white85 = RGBA(r: 1, g: 1, b: 1, a: 0.85)
@@ -344,15 +348,17 @@ extension Renderer {
 
             let look = shipLook(for: p, f)
 
-            if live {
+            // Santa's sleigh has no exhaust: its reindeer wear the fire instead
+            if live && !look.sleigh {
                 drawExhaust(p, flame: ownFlame, f, ctx)
             }
 
             if Renderer.useSpriteCache {
                 let R = CGFloat(p.radius)
-                let key = "ship:\(p.id.rawValue):\(look.skinId):\(p.radius)"
+                // (the sleigh's picture also depends on the fire its reindeer wear)
+                let key = "ship:\(p.id.rawValue):\(look.skinId):\(look.sleighFlame?.id ?? ""):\(p.radius)"
                 let variant = look.animated ? f.tickCount / 2 : 0
-                // the reindeer reach further ahead than the rocket's nose
+                // the reindeer reach much further than the rocket's nose
                 let reach = look.sleigh ? Renderer.sleighReach : 1.6
                 let sprite = sprites.sprite(key: key, variant: variant, tick: f.tickCount,
                                             halfExtent: R * reach + spritePad(blur: 14)) { sc in
@@ -362,6 +368,10 @@ extension Renderer {
             } else {
                 drawShipHull(p, look: look, ctx)
             }
+
+            // Christmas level: ice over the frozen part of the ship (drawn
+            // live, on top of the cached hull)
+            if p.frozen > 0 { drawShipIce(CGFloat(p.radius), frozen: p.frozen, sleigh: look.sleigh, ctx) }
 
             drawEffectRings(p, f, ctx)
             ctx.restoreGState()

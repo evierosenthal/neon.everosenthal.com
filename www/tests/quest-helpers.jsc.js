@@ -30,6 +30,7 @@ function newGame(extraCallbacks) {
   Object.keys(extraCallbacks || {}).forEach(function (k) { cb[k] = extraCallbacks[k]; });
   __events.score = 0; __events.health = 100; __events.difficulty = 0;
   __events.deaths = 0; __events.hits = 0; __events.gameOver = null;
+  __events.freezes = []; __events.shatters = 0;
   __frame = 0;
   __keys = {};
   return NeonNebula.createGame(canvas, cb);

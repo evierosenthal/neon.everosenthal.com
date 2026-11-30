@@ -226,6 +226,11 @@ extension GameEngine {
                         for _ in 0..<10 { s.particles.append(createParticle(x: p.x, y: p.y, color: "#a855f7")) }
                         asteroidDestroyed = true
                         break
+                    } else if asteroid.style == .snow {
+                        // Christmas level: no hull damage — the ship freezes instead
+                        freezeShip(p.id)
+                        asteroidDestroyed = true
+                        break
                     } else {
                         var damage = hasSecondPilot ? 18 : 25
                         // Iron Forge shrugs hits off, Eggshell doubles them

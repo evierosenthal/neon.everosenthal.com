@@ -33,6 +33,16 @@ extension AppState: @MainActor GameEngineDelegate {
         audio.playHit()
     }
 
+    /// Christmas level: a snowflake froze one more part of the ship.
+    func engine(_ engine: GameEngine, didFreezeShipToStage stage: Int) {
+        audio.playIceCrack()
+    }
+
+    /// Christmas level: frozen solid, the ship crumbles (instead of the crash boom).
+    func engineDidShatter(_ engine: GameEngine) {
+        audio.playIceShatter()
+    }
+
     /// Online: host snapshots / guest steering go down the data channel.
     func engine(_ engine: GameEngine, send message: NetMessage) {
         netSession?.send(message)

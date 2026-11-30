@@ -267,10 +267,26 @@ nonisolated final class RenderTests: XCTestCase {
         XCTAssertEqual(Renderer.formatClock(frames: 3660), "1:01")
     }
 
+    /// A point of Santa's sleigh picture: `along`/`down` in ship radii on
+    /// the team's flight line (the art's own axes, before its tilt).
+    private func sleighPoint(_ ship: Player, along: Double, down: Double) -> (CGFloat, CGFloat) {
+        let R = ship.radius, t = SleighArt.tilt
+        return (CGFloat(ship.x + R * (along * cos(t) - down * sin(t))),
+                CGFloat(ship.y + R * (along * sin(t) + down * cos(t))))
+    }
+
+    /// A point of the sleigh's ice bar, in ship radii: `across` the bar, and
+    /// `along` it (negative = toward Rudolph, positive = the back of the sleigh).
+    private func sleighIcePoint(_ ship: Player, across: Double, along: Double) -> (CGFloat, CGFloat) {
+        let R = ship.radius, t = SleighArt.iceTurn
+        let lx = (across + SleighArt.iceShift) * R, ly = along * R
+        return (CGFloat(ship.x + lx * cos(t) - ly * sin(t)), CGFloat(ship.y + lx * sin(t) + ly * cos(t)))
+    }
+
     /// The Christmas level's layer: the snowflake doorway, falling presents,
-    /// a snowflake asteroid, Santa's sleigh (reindeer out front) in place of
-    /// the rocket, the status line and each banner — with and without the
-    /// sprite cache.
+    /// a snowflake asteroid, Santa's sleigh (side view, Rudolph up front) in
+    /// place of the rocket, the status line and each banner — with and
+    /// without the sprite cache.
     @MainActor func testChristmasLevelLayerRenders() {
         var noise = Noise()
         let cached = Renderer.useSpriteCache
@@ -281,25 +297,28 @@ nonisolated final class RenderTests: XCTestCase {
             for phase in QuestPhase.allCases {
                 var frame = makeFixture(flame1: GearCatalog.flame(id: "classic"), flame2: GearCatalog.flame(id: "classic"))
                 frame.config.skin = GearCatalog.skin(id: "santa")
-                frame.state.player.vx = 0 // upright, so the reindeer are straight ahead
+                frame.state.player.vx = 0 // no tilt, so the art sits where SleighArt puts it
                 frame.state.snowflake = DriftingSnowflake(x: 200, y: 330, vx: 2.4, wobble: 1)
                 let presents = (0..<4).map { i in
                     QuestCookie(id: "qc\(i)", x: 300 + Double(i) * 80, y: 250, vx: 0, vy: 3, rotation: 0, spin: 0.02)
                 }
                 frame.state.quest = QuestState(kind: .xmas, level: 1, phase: phase, phaseTimer: 60, timer: 600,
-                                               goal: 20, collected: 7, cookies: presents, boss: nil, suns: [])
+                                               goal: 30, collected: 7, cookies: presents, boss: nil, suns: [])
                 frame.state.asteroids.append(
                     makeAsteroid(id: "snow", x: 650, y: 330, radius: 20, style: .snow, tint: .snow, noise: &noise))
                 let bmp = render(frame, renderer: renderer, name: "render-xmas-\(phase.rawValue)-\(useCache ? "cached" : "live").png")
                 let s = RenderTests.scale
                 let ship = frame.state.player
-                let R = CGFloat(ship.radius)
+                let sleigh = sleighPoint(ship, along: -1.45, down: 0.13)   // the red body
+                let rudolph = sleighPoint(ship, along: 1.9, down: -0.1)    // his back
+                let pair = sleighPoint(ship, along: 0.15, down: 0.1)       // the rear pair
                 var samples: [(String, CGFloat, CGFloat)] = [
                     ("snowflake doorway", 200, 330),
                     ("present", 300, 250),
                     ("snowflake asteroid", 650, 330),
-                    ("sleigh", CGFloat(ship.x), CGFloat(ship.y) + R * 0.5),
-                    ("lead reindeer", CGFloat(ship.x), CGFloat(ship.y) - R * 1.2),
+                    ("sleigh", sleigh.0, sleigh.1),
+                    ("Rudolph", rudolph.0, rudolph.1),
+                    ("rear reindeer", pair.0, pair.1),
                     ("status line", RenderTests.width / 2, 120)
                 ]
                 if phase != .play {
@@ -310,6 +329,155 @@ nonisolated final class RenderTests: XCTestCase {
                                    "\(name) at (\(x), \(y)) is still background (phase \(phase), cache \(useCache))")
                 }
             }
+        }
+    }
+
+    /// The Santa Sleigh has no exhaust — its reindeer wear the pilot's fire
+    /// instead: armor for Iron Forge, boots for the speed fires, a blanket
+    /// in the fire's color otherwise (with and without the sprite cache).
+    @MainActor func testSleighWearsTheFireAndHasNoExhaust() throws {
+        let cached = Renderer.useSpriteCache
+        defer { Renderer.useSpriteCache = cached }
+        let s = RenderTests.scale
+        func differs(_ a: Bitmap, _ b: Bitmap, _ pt: (CGFloat, CGFloat)) -> Bool {
+            let p = a.pixel(x: pt.0, y: pt.1, scale: s), q = b.pixel(x: pt.0, y: pt.1, scale: s)
+            return abs(Int(p.r) - Int(q.r)) > 10 || abs(Int(p.g) - Int(q.g)) > 10 || abs(Int(p.b) - Int(q.b)) > 10
+        }
+        /// Just the two ships: pilot 1 in the stock rocket, pilot 2 in the sleigh.
+        func scene(fire: Flame, paused: Bool) -> RenderFrame {
+            var frame = makeFixture(flame1: fire, flame2: fire, simMs: 7000)
+            frame.config.skin = nil
+            frame.config.skin2 = GearCatalog.skin(id: "santa")
+            frame.state.player.vx = 0
+            frame.state.player2!.vx = 0
+            frame.state.asteroids = []
+            frame.state.collectibles = []
+            frame.state.powerUps = []
+            frame.state.projectiles = []
+            frame.state.particles = []
+            frame.state.floatingTexts = []
+            frame.state.activeEffects = ActiveEffects()
+            frame.stars = []
+            frame.isPaused = paused
+            return frame
+        }
+        let classic = GearCatalog.flame(id: "classic")
+        let armor = try XCTUnwrap(GearCatalog.flames.first { $0.power == .armor })
+        let fast = try XCTUnwrap(GearCatalog.flames.first { $0.power == .fast })
+        for useCache in [true, false] {
+            Renderer.useSpriteCache = useCache
+            let renderer = Renderer()
+            let tag = useCache ? "cached" : "live"
+            // The exhaust is only drawn while flying: a paused frame has none.
+            let still = render(scene(fire: classic, paused: true), renderer: renderer, name: "render-sleigh-paused-\(tag).png")
+            let flying = render(scene(fire: classic, paused: false), renderer: renderer, name: "render-sleigh-classic-\(tag).png")
+            let rocket = scene(fire: classic, paused: false).state.player
+            let sleigh = scene(fire: classic, paused: false).state.player2!
+            let R = CGFloat(rocket.radius)
+            XCTAssertTrue(differs(flying, still, (CGFloat(rocket.x), CGFloat(rocket.y) + R * 1.7)), "the rocket has its exhaust (\(tag))")
+            for dy in [CGFloat(1.7), 2.2] {
+                XCTAssertFalse(differs(flying, still, (CGFloat(sleigh.x), CGFloat(sleigh.y) + R * dy)),
+                               "no exhaust under the sleigh at \(dy) R (\(tag))")
+            }
+
+            // Rudolph's back: a red blanket for Classic Fire, steel for Iron Forge.
+            let back = sleighPoint(sleigh, along: 1.86, down: -0.166)
+            let plated = render(scene(fire: armor, paused: false), renderer: renderer, name: "render-sleigh-\(armor.id)-\(tag).png")
+            XCTAssertTrue(differs(plated, flying, back), "\(armor.id): armor on the reindeer (\(tag))")
+            let blanket = flying.pixel(x: back.0, y: back.1, scale: s)
+            XCTAssertTrue(blanket.r > 150 && blanket.g < 90, "Classic Fire: a red blanket (\(tag))")
+            let steel = plated.pixel(x: back.0, y: back.1, scale: s)
+            XCTAssertTrue(abs(Int(steel.r) - Int(steel.b)) < 60 && steel.g > 110, "\(armor.id): steel plate (\(tag))")
+
+            // Speed boots: Rudolph's near front hoof (0.68, 0.58 on the
+            // reindeer, 0.55 R per unit) wears a boot instead of a dark hoof.
+            let hoof = sleighPoint(sleigh, along: 1.9 + 0.68 * 0.55 + 0.02, down: -0.1 + 0.58 * 0.55 - 0.03)
+            let booted = render(scene(fire: fast, paused: false), renderer: renderer, name: "render-sleigh-\(fast.id)-\(tag).png")
+            XCTAssertTrue(differs(booted, flying, hoof), "\(fast.id): boots on the hooves (\(tag))")
+            // ...and it leaves the sleigh itself alone
+            let body = sleighPoint(sleigh, along: -1.45, down: 0.13)
+            XCTAssertFalse(differs(booted, flying, body), "\(fast.id): same sleigh (\(tag))")
+        }
+    }
+
+    /// Christmas level: ice creeps up a ship from the tail, a third per
+    /// snowflake hit (rocket and Santa Sleigh, with and without the sprite
+    /// cache), and a ship frozen solid is drawn as its ice chunks.
+    @MainActor func testFrozenShipAndIceShardsRender() {
+        let cached = Renderer.useSpriteCache
+        defer { Renderer.useSpriteCache = cached }
+        let s = RenderTests.scale
+        func differs(_ a: Bitmap, _ b: Bitmap, _ x: CGFloat, _ y: CGFloat) -> Bool {
+            let p = a.pixel(x: x, y: y, scale: s), q = b.pixel(x: x, y: y, scale: s)
+            return abs(Int(p.r) - Int(q.r)) > 10 || abs(Int(p.g) - Int(q.g)) > 10 || abs(Int(p.b) - Int(q.b)) > 10
+        }
+        /// A quiet scene: just the two ships, paused (no exhaust flicker).
+        func scene() -> RenderFrame {
+            var frame = makeFixture(flame1: GearCatalog.flame(id: "classic"), flame2: GearCatalog.flame(id: "classic"), simMs: 7000)
+            frame.config.skin = nil                             // pilot 1: the stock rocket
+            frame.config.skin2 = GearCatalog.skin(id: "santa")  // pilot 2: the sleigh
+            frame.state.player.vx = 0
+            frame.state.player2!.vx = 0
+            frame.state.asteroids = []
+            frame.state.collectibles = []
+            frame.state.powerUps = []
+            frame.state.projectiles = []
+            frame.state.particles = []
+            frame.state.floatingTexts = []
+            frame.state.activeEffects = ActiveEffects()
+            frame.stars = []
+            frame.isPaused = true
+            return frame
+        }
+        for useCache in [true, false] {
+            Renderer.useSpriteCache = useCache
+            let renderer = Renderer()
+            let tag = useCache ? "cached" : "live"
+            let clear = render(scene(), renderer: renderer, name: "render-ice-0-\(tag).png")
+            for frozen in 1...GameConstants.freezeStages {
+                var frame = scene()
+                frame.state.player.frozen = frozen
+                frame.state.player2!.frozen = frozen
+                let bmp = render(frame, renderer: renderer, name: "render-ice-\(frozen)-\(tag).png")
+                // The rocket freezes from the tail up; the sleigh's ice lies
+                // along the team, from the back of the sleigh to Rudolph.
+                let rocket = frame.state.player, sleigh = frame.state.player2!
+                let rx = CGFloat(rocket.x), ry = CGFloat(rocket.y), R = CGFloat(rocket.radius)
+                let spots: [(String, (CGFloat, CGFloat), (CGFloat, CGFloat), (CGFloat, CGFloat))] = [
+                    ("rocket", (rx - R, ry + R * 1.15), (rx - R, ry - R * 0.45), (rx - R, ry - R * 1.45)),
+                    ("sleigh", sleighIcePoint(sleigh, across: 0.6, along: 1.6), sleighIcePoint(sleigh, across: 0.6, along: -0.1),
+                     sleighIcePoint(sleigh, across: 0.6, along: -1.9))
+                ]
+                for (name, tail, middle, nose) in spots {
+                    // beside the tail (the sleigh itself): iced from the first hit
+                    XCTAssertTrue(differs(bmp, clear, tail.0, tail.1), "\(name) tail iced at \(frozen)/3 (\(tag))")
+                    // beside the middle (the rear pair): iced from the second
+                    XCTAssertEqual(differs(bmp, clear, middle.0, middle.1), frozen >= 2, "\(name) middle at \(frozen)/3 (\(tag))")
+                    // beside the nose (Rudolph): only when frozen solid
+                    if frozen != 2 { // at 2/3 the ice's glow reaches up here
+                        XCTAssertEqual(differs(bmp, clear, nose.0, nose.1), frozen == 3, "\(name) nose at \(frozen)/3 (\(tag))")
+                    }
+                }
+            }
+
+            // Frozen solid: no ships, the chunks instead
+            var frame = scene()
+            frame.state.shipsDestroyed = true
+            frame.state.shattered = true
+            frame.state.dying = true
+            frame.state.shards = (0..<3).map { i in
+                IceShard(x: 300 + Double(i) * 50, y: 200, vx: 0, vy: 0, rotation: Double(i) * 0.7, spin: 0.1,
+                         size: 8, sides: 3 + i, delay: 0, life: 60)
+            }
+            frame.state.shards.append(IceShard(x: 500, y: 200, vx: 0, vy: 0, rotation: 0, spin: 0,
+                                               size: 8, sides: 4, delay: 0, life: 0)) // melted away
+            let bmp = render(frame, renderer: renderer, name: "render-ice-shards-\(tag).png")
+            for i in 0..<3 {
+                XCTAssertFalse(bmp.isBackground(x: 300 + CGFloat(i) * 50, y: 200, scale: s), "ice chunk \(i) (\(tag))")
+            }
+            XCTAssertTrue(bmp.isBackground(x: 500, y: 200, scale: s), "a chunk with no life left has faded out (\(tag))")
+            XCTAssertTrue(bmp.isBackground(x: CGFloat(frame.state.player.x), y: CGFloat(frame.state.player.y), scale: s),
+                          "the ship itself is gone (\(tag))")
         }
     }
 

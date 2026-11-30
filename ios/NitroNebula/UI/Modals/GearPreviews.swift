@@ -38,9 +38,11 @@ enum GearArt {
 
     // MARK: skinSvg (ui.js:1712-1732)
 
-    static func drawSkin(_ skin: Skin, in ctx: inout GraphicsContext, rect: CGRect) {
+    /// `flame` only matters to the Santa Sleigh, whose reindeer wear the
+    /// pilot's fire.
+    static func drawSkin(_ skin: Skin, flame: Flame? = nil, in ctx: inout GraphicsContext, rect: CGRect) {
         if skin.shape == .sleigh {
-            drawSantaSleigh(in: &ctx, rect: rect)
+            drawSantaSleigh(flame: flame, in: &ctx, rect: rect)
             return
         }
         let t = transform(fitting: rect)
@@ -93,94 +95,34 @@ enum GearArt {
         ctx.fill(flame.applying(t), with: .color(Color(css: "#fb923c")))
     }
 
-    // MARK: santaSleighSvg / reindeerSvg (ui.js)
+    // MARK: santaSleighSvg (ui.js)
 
-    /// One reindeer seen from above, heading up the card (ui.js reindeerSvg).
-    private static func drawReindeer(cx: CGFloat, cy: CGFloat, size s: CGFloat, redNose: Bool,
-                                     in ctx: inout GraphicsContext, t: CGAffineTransform) {
-        func circle(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path {
-            Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)).applying(t)
-        }
-        var legs = Path()
-        var antlers = Path()
-        for side in [CGFloat(-1), 1] {
-            legs.move(to: CGPoint(x: cx + side * 0.12 * s, y: cy - 0.2 * s))
-            legs.addLine(to: CGPoint(x: cx + side * 0.3 * s, y: cy - 0.36 * s))
-            legs.move(to: CGPoint(x: cx + side * 0.12 * s, y: cy + 0.2 * s))
-            legs.addLine(to: CGPoint(x: cx + side * 0.3 * s, y: cy + 0.4 * s))
-            antlers.move(to: CGPoint(x: cx + side * 0.08 * s, y: cy - 0.56 * s))
-            antlers.addLine(to: CGPoint(x: cx + side * 0.28 * s, y: cy - 0.72 * s))
-            antlers.move(to: CGPoint(x: cx + side * 0.18 * s, y: cy - 0.64 * s))
-            antlers.addLine(to: CGPoint(x: cx + side * 0.33 * s, y: cy - 0.58 * s))
-        }
-        ctx.stroke(legs.applying(t), with: .color(Color(css: "#5b3a1e")),
-                   style: StrokeStyle(lineWidth: max(1, s * 0.09) * t.a, lineCap: .round))
-        let body = Path(ellipseIn: CGRect(x: cx - 0.2 * s, y: cy - 0.4 * s, width: 0.4 * s, height: 0.8 * s)).applying(t)
-        ctx.fill(body, with: .color(Color(css: "#8b5a2b")))
-        ctx.fill(circle(cx, cy + 0.4 * s, 0.07 * s), with: .color(Color(css: "#f8fafc")))
-        ctx.stroke(antlers.applying(t), with: .color(Color(css: "#e7cfa3")),
-                   style: StrokeStyle(lineWidth: max(1, s * 0.07) * t.a, lineCap: .round))
-        ctx.fill(circle(cx, cy - 0.5 * s, 0.15 * s), with: .color(Color(css: "#a9744a")))
-        ctx.fill(circle(cx, cy - 0.66 * s, max(1, 0.06 * s)), with: .color(Color(css: redNose ? "#ef4444" : "#3f2a1a")))
-    }
+    /// Where the sleigh sits in the 40x64 card: its ship centre, and the
+    /// ship radius in card units (ui.js SLEIGH_CARD_R).
+    static let sleighCentre = CGPoint(x: 19.8, y: 33.4)
+    static let sleighCardR = 8.4
+    private static var sleighCardShapes: [String: [SleighShape]] = [:]
 
-    /// The Santa Sleigh skin's card art: the game's sleigh in the 40x64 card
-    /// space (ship centre (20, 32), 17 units per ship radius).
-    static func drawSantaSleigh(in ctx: inout GraphicsContext, rect: CGRect) {
-        let t = transform(fitting: rect)
-        func circle(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path {
-            Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)).applying(t)
+    /// The Santa Sleigh skin's card art: the game's own picture (SleighArt)
+    /// in the 40x64 card space, its reindeer dressed for `flame`.
+    static func drawSantaSleigh(flame: Flame?, in ctx: inout GraphicsContext, rect: CGRect) {
+        let key = flame?.id ?? ""
+        let shapes: [SleighShape]
+        if let hit = sleighCardShapes[key] {
+            shapes = hit
+        } else {
+            shapes = SleighArt.shapes(R: sleighCardR, flame: flame)
+            sleighCardShapes[key] = shapes
         }
-        // Reins
-        var reins = Path()
-        reins.move(to: CGPoint(x: 14.9, y: 35.4)); reins.addLine(to: CGPoint(x: 13.5, y: 24.9))
-        reins.addLine(to: CGPoint(x: 20, y: 11.6)); reins.addLine(to: CGPoint(x: 26.5, y: 24.9))
-        reins.addLine(to: CGPoint(x: 25.1, y: 35.4))
-        ctx.stroke(reins.applying(t), with: .color(Color(css: "#fbbf24")), lineWidth: 0.9 * t.a)
-        // Rudolph out front, a pair behind him
-        drawReindeer(cx: 20, cy: 11.6, size: 15.3, redNose: true, in: &ctx, t: t)
-        drawReindeer(cx: 13.5, cy: 24.9, size: 14.45, redNose: false, in: &ctx, t: t)
-        drawReindeer(cx: 26.5, cy: 24.9, size: 14.45, redNose: false, in: &ctx, t: t)
-        // Runners
-        var runners = Path()
-        for (edge, curl, strut) in [(CGFloat(6.7), CGFloat(11.5), CGFloat(9.8)), (33.3, 28.5, 30.2)] {
-            runners.move(to: CGPoint(x: edge, y: 52.4)); runners.addLine(to: CGPoint(x: edge, y: 37.1))
-            runners.addQuadCurve(to: CGPoint(x: curl, y: 32), control: CGPoint(x: edge, y: 32.3))
-            runners.move(to: CGPoint(x: edge, y: 40.5)); runners.addLine(to: CGPoint(x: strut, y: 40.5))
-            runners.move(to: CGPoint(x: edge, y: 48.2)); runners.addLine(to: CGPoint(x: strut, y: 48.2))
+        let t = CGAffineTransform(translationX: sleighCentre.x, y: sleighCentre.y).concatenating(transform(fitting: rect))
+        for shape in shapes {
+            let path = Path(Renderer.sleighPath(shape)).applying(t)
+            if let fill = shape.fill { ctx.fill(path, with: .color(color(fill))) }
+            if let stroke = shape.stroke {
+                ctx.stroke(path, with: .color(color(stroke)),
+                           style: StrokeStyle(lineWidth: max(0.35, shape.w) * t.a, lineCap: .round, lineJoin: .round))
+            }
         }
-        ctx.stroke(runners.applying(t), with: .color(Color(css: "#fde68a")),
-                   style: StrokeStyle(lineWidth: 1.5 * t.a, lineCap: .round))
-        // Sleigh body
-        var body = Path()
-        body.move(to: CGPoint(x: 9.8, y: 51)); body.addLine(to: CGPoint(x: 9.8, y: 38.8))
-        body.addQuadCurve(to: CGPoint(x: 20, y: 33.4), control: CGPoint(x: 9.8, y: 33.4))
-        body.addQuadCurve(to: CGPoint(x: 30.2, y: 38.8), control: CGPoint(x: 30.2, y: 33.4))
-        body.addLine(to: CGPoint(x: 30.2, y: 51)); body.closeSubpath()
-        let bodyT = body.applying(t)
-        ctx.fill(bodyT, with: .color(Color(css: "#dc2626")))
-        ctx.stroke(bodyT, with: .color(Color(css: "#fbbf24")), lineWidth: 0.9 * t.a)
-        // Sack of presents and its gold tie
-        ctx.fill(circle(20, 47, 5.1), with: .color(Color(css: "#15803d")))
-        ctx.stroke(circle(20, 47, 5.1), with: .color(Color(css: "#14532d")), lineWidth: 0.6 * t.a)
-        ctx.fill(circle(20, 43.2, 1), with: .color(Color(css: "#fbbf24")))
-        // Santa: shoulders, mittens, beard, hat brim, hat, pom-pom
-        let shoulders = Path(ellipseIn: CGRect(x: 20 - 6.8, y: 39.1 - 4.1, width: 13.6, height: 8.2)).applying(t)
-        ctx.fill(shoulders, with: .color(Color(css: "#dc2626")))
-        ctx.stroke(shoulders, with: .color(.white), lineWidth: 0.6 * t.a)
-        ctx.fill(circle(13.9, 36.1, 1.4), with: .color(Color(css: "#166534")))
-        ctx.fill(circle(26.1, 36.1, 1.4), with: .color(Color(css: "#166534")))
-        ctx.fill(circle(20, 37.1, 2.9), with: .color(Color(css: "#f8fafc")))
-        ctx.fill(circle(20, 39.1, 3.6), with: .color(Color(css: "#f8fafc")))
-        ctx.fill(circle(20, 39.1, 2.55), with: .color(Color(css: "#ef4444")))
-        ctx.fill(circle(21.7, 40.5, 1.2), with: .color(Color(css: "#f8fafc")))
-        // Flame
-        var flame = Path()
-        flame.move(to: CGPoint(x: 16, y: 52.5))
-        flame.addQuadCurve(to: CGPoint(x: 24, y: 52.5), control: CGPoint(x: 20, y: 62))
-        flame.addQuadCurve(to: CGPoint(x: 16, y: 52.5), control: CGPoint(x: 20, y: 56))
-        flame.closeSubpath()
-        ctx.fill(flame.applying(t), with: .color(Color(css: "#fb923c")))
     }
 
     // MARK: trailSvg (ui.js:1692-1710)
@@ -263,16 +205,18 @@ enum GearArt {
     }
 }
 
-/// A card-sized preview of one item on any rack.
+/// A card-sized preview of one item on any rack. `flameId` is the fire of
+/// the pilot the preview is for: the Santa Sleigh's reindeer are dressed in it.
 struct GearPreview: View {
     let tab: TailorTab
     let id: String
+    var flameId: String? = nil
 
     var body: some View {
         Canvas { ctx, size in
             let rect = CGRect(origin: .zero, size: size)
             switch tab {
-            case .skins: GearArt.drawSkin(GearCatalog.skin(id: id), in: &ctx, rect: rect)
+            case .skins: GearArt.drawSkin(GearCatalog.skin(id: id), flame: flameId.map { GearCatalog.flame(id: $0) }, in: &ctx, rect: rect)
             case .trails: GearArt.drawTrail(GearCatalog.trail(id: id), in: &ctx, rect: rect)
             case .flames: GearArt.drawFlame(GearCatalog.flame(id: id), in: &ctx, rect: rect)
             }

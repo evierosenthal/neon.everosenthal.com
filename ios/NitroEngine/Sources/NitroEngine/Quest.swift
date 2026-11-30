@@ -163,6 +163,7 @@ extension GameEngine {
         s.quest!.phaseTimer = 120
         s.quest!.boss = nil
         s.quest!.suns = []
+        if s.quest!.kind == .xmas { endSnowstorm() }
         delegate?.engine(self, questEvent: .levelWon, level: s.quest!.level, kind: s.quest!.kind)
     }
 
@@ -172,7 +173,17 @@ extension GameEngine {
         s.quest!.phaseTimer = 120
         s.quest!.boss = nil
         s.quest!.suns = []
+        if s.quest!.kind == .xmas { endSnowstorm() }
         delegate?.engine(self, questEvent: .failed, level: s.quest!.level, kind: s.quest!.kind)
+    }
+
+    /// questWidthScale: the Christmas level's `rain` and `burnt` chances are
+    /// tuned for a screen xmasLevelWidth wide and scale with the width
+    /// (x0.5 ... x2), so a phone and an iPad get the same blizzard — and the
+    /// same presents — per inch. The cookie quest's chances are not scaled.
+    var questWidthScale: Double {
+        if s.quest!.kind != .xmas { return 1 }
+        return max(0.5, min(2, worldSize.width / GameConstants.xmasLevelWidth))
     }
 
     /// game.js:1416-1486 updateQuest: phase machine + per-frame spawn rolls
@@ -184,7 +195,10 @@ extension GameEngine {
     /// on a hit; then, on level 3 every 150th play frame, the 8 crumb ids.
     /// Banner phases and the intro draw nothing.
     /// (The Christmas level rolls presents with `rain` and snowflake asteroids
-    /// with `burnt`, through the same factories' draws.) A doorway that falls
+    /// with `burnt` — both x questWidthScale — through the same factories'
+    /// draws; when it is won or times out, endSnowstorm() draws 6
+    /// createParticle per snowflake asteroid still on screen, before the
+    /// banner.) A doorway that falls
     /// due while a quest is running waits: it is pushed back 10 s at a time.
     func updateQuest() {
         let def = questLevelDef
@@ -198,10 +212,11 @@ extension GameEngine {
         if s.quest!.phase == .play {
             s.quest!.timer += 1
             if def.asteroids > 0 { spawnAsteroids(scale: def.asteroids) } // asteroid rolls first (game.js updateQuest)
-            if def.rain > 0 && random() < def.rain {
+            let widthScale = questWidthScale
+            if def.rain > 0 && random() < def.rain * widthScale {
                 s.quest!.cookies.append(createQuestCookie(width: worldSize.width))
             }
-            if def.burnt > 0 && random() < def.burnt {
+            if def.burnt > 0 && random() < def.burnt * widthScale {
                 s.asteroids.append(s.quest!.kind == .xmas
                     ? createSnowAsteroid(width: worldSize.width, height: worldSize.height)
                     : createBurntCookie(width: worldSize.width, height: worldSize.height))

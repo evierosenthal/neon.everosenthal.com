@@ -211,10 +211,36 @@
   // runs on the cookie quest's machinery (state.quest with kind 'xmas'):
   // catch the falling presents before the clock runs out while snowflake
   // asteroids rain down. Same fields as QUEST_LEVELS; `rain` is the present
-  // chance and `burnt` the snowflake-asteroid chance per play frame.
+  // chance and `burnt` the snowflake-asteroid chance per play frame — on a
+  // screen XMAS_LEVEL_WIDTH wide: both scale with the width (questWidthScale).
+  //
+  // It is a hard level: a blizzard of fast snowflakes, and a snowflake that
+  // hits the ship does not dent the hull — it FREEZES one more part of it
+  // (FREEZE_STAGES parts, see freezeShip). When the last part freezes the
+  // ship is solid ice and crumbles to pieces (startShatterSequence): run
+  // over. The ice melts when the level ends.
   var XMAS_LEVELS = [
-    { name: 'SNOWFALL', duration: 2700, goal: 20, rain: 0.05, burnt: 0.04, asteroids: 0,
-      hint: 'CATCH 20 PRESENTS · DODGE THE SNOWFLAKES' }
+    { name: 'BLIZZARD', duration: 2400, goal: 30, rain: 0.045, burnt: 0.1, asteroids: 0,
+      hint: "CATCH 30 PRESENTS · DON'T FREEZE SOLID" }
+  ];
+  var XMAS_SNOW_SPEED = 1.3;   // snowflake asteroids fall this much faster than burnt cookies
+  var XMAS_LEVEL_WIDTH = 800;  // the screen width `rain` and `burnt` are tuned for
+  var FREEZE_STAGES = 3;       // snowflake hits that freeze a ship solid
+  var ICE_SHARD_COUNT = 18;    // chunks a frozen ship crumbles into (3 columns x 6 rows)
+  var ICE_SHARD_LIFE = 110;    // frames a chunk lasts once it has let go
+  var ICE_SHARD_GRAVITY = 0.2; // px/frame^2
+  var SHATTER_FRAMES = 150;    // the crumble plays for 2.5 s before game over
+  // Corner distances of an ice chunk (x its size) and the frost line /
+  // side bulges / cracks of the ice on a part-frozen ship. Fixed shapes:
+  // nothing is random at draw time.
+  var ICE_SHARD_RADII = [1, 0.7, 0.95, 0.6, 0.85];
+  var ICE_FROST_LINE = [0.10, -0.14, 0.06, -0.10, 0.12, -0.06, 0.08];
+  var ICE_SIDE_BULGE = [0, 0.10, -0.04, 0.08];
+  var ICE_ICICLES = [[0.6, 0.3], [0.35, 0], [0.1, 0.42], [-0.2, 0], [-0.5, 0.26], [-0.75, 0]];
+  var ICE_CRACKS = [
+    [[-0.5, 0.15], [-0.2, 0.42], [-0.35, 0.74]],
+    [[0.45, 0.1], [0.15, 0.46], [0.3, 0.82]],
+    [[-0.2, 0.42], [0.15, 0.46]]
   ];
   var SNOW_COLOR = '#bae6fd'; // snowflake asteroids: debris, rings
   var SNOW_WHITE = '#f0f9ff'; // crystals, Christmas banners
@@ -232,6 +258,295 @@
     var h = 0;
     for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) & 0xffff;
     return PRESENT_LOOKS[h % PRESENT_LOOKS.length];
+  }
+
+  // ---- The Santa Sleigh skin's art -------------------------------------
+  // A side view, flying up and to the right: Santa waving from a red and
+  // gold sleigh, pulled by Rudolph and two pairs of reindeer. The sleigh
+  // has no exhaust: instead the reindeer wear the equipped fire — armor for
+  // Iron Forge, winged speed boots for the speed fires, and so on (see
+  // sleighReindeerGear) — and a harness in the fire's color.
+  //
+  // santaSleighShapes(R, flame) returns the whole picture as a flat list of
+  // shapes in local ship coordinates (R = ship radius), back to front:
+  //   { d: [[op, numbers...]], fill, stroke, w, glow, blur }
+  // with ops M x y / L x y / Q cx cy x y / Z / C cx cy r (circle) /
+  // E cx cy rx ry rotation (ellipse). The game canvas (drawSantaSleigh) and
+  // the Tailor cards (ui.js santaSleighSvg) both play this list, and the
+  // iOS app's SleighArt.swift is a line-for-line twin (a test compares the
+  // two lists), so the path strings below must stay identical there.
+  var SLEIGH_OP_ARGS = { M: 2, L: 2, Q: 4, Z: 0, C: 3, E: 5 };
+  var SLEIGH_TILT = -0.55;      // the whole team climbs up and to the right
+  var SLEIGH_SCALE = 0.78;      // sleigh art units -> ship radii
+  // The ice on a freezing sleigh lies along the team (drawShipIce): turned
+  // so it climbs from the back of the sleigh to Rudolph, [half width, front
+  // end, back end, sideways shift] in ship radii.
+  var SLEIGH_ICE_TURN = Math.PI / 2 + SLEIGH_TILT;
+  var SLEIGH_ICE = [0.95, -2.55, 2.45, -0.22];
+  var REINDEER_SCALE = 0.55;    // reindeer art units -> ship radii
+  // The team, back to front: [x, y, lean] along the flight line (in ship
+  // radii, before the tilt). The last one is Rudolph, who flies alone.
+  var SLEIGH_TEAM = [[0.15, 0.1, 0.14], [1.02, 0.02, 0.06], [1.9, -0.1, -0.04]];
+  // Hoof positions on one reindeer: far front, far hind, near front, near hind
+  var REINDEER_HOOVES = [[0.96, 0.46], [-1.0, 0.5], [0.68, 0.58], [-1.06, 0.34]];
+  var SLEIGH_RAINBOW = ['#ef4444', '#f59e0b', '#fde047', '#22c55e', '#3b82f6', '#a855f7'];
+  var SLEIGH_RAINBOW_STRIPES = [
+    'M -0.35 -0.31 L -0.255 -0.33 L -0.255 0.08 L -0.35 0.08 Z',
+    'M -0.255 -0.33 L -0.16 -0.34 L -0.16 0.08 L -0.255 0.08 Z',
+    'M -0.16 -0.34 L -0.065 -0.35 L -0.065 0.08 L -0.16 0.08 Z',
+    'M -0.065 -0.35 L 0.03 -0.34 L 0.03 0.08 L -0.065 0.08 Z',
+    'M 0.03 -0.34 L 0.125 -0.33 L 0.125 0.08 L 0.03 0.08 Z',
+    'M 0.125 -0.33 L 0.22 -0.31 L 0.22 0.08 L 0.125 0.08 Z'
+  ];
+  var SLEIGH_BLANKET = 'M -0.35 -0.31 Q -0.06 -0.39 0.22 -0.31 L 0.22 0.08 L -0.35 0.08 Z';
+  var SLEIGH_BODY = 'M -0.98 -0.66 Q -1.16 -0.1 -0.72 0.34 L 0.5 0.34 Q 0.98 0.34 1 -0.2 ' +
+    'Q 1 -0.46 0.8 -0.46 Q 0.72 -0.2 0.5 -0.12 L -0.5 -0.12 Q -0.76 -0.14 -0.82 -0.64 Z';
+
+  // The color a fire lends the reindeer's harness and gear.
+  function sleighGearColor(flame) {
+    if (!flame) return '#dc2626';
+    if (flame.animatedPal) return '#a855f7';
+    if (flame.glow) return flame.glow;
+    if (flame.style === 'blue') return '#60a5fa';
+    if (flame.style === 'jet') return '#22d3ee';
+    if (flame.style === 'rings') return (flame.ringColors && flame.ringColors[0]) || '#fb923c';
+    if (flame.style === 'smoke') return (flame.smokeColors && flame.smokeColors[0]) || '#94a3b8';
+    if (flame.style === 'stars') return flame.starColor || '#fde047';
+    return '#dc2626';
+  }
+
+  function santaSleighShapes(R, flame) {
+    var shapes = [];
+    var st = { k: R, a: 0, x: 0, y: 0 };
+    var stack = [];
+    var power = (flame && flame.power) || null;
+    var rainbow = !!(flame && flame.animatedPal);
+    var gear = sleighGearColor(flame);
+    var i;
+
+    // Enters a frame at (x, y) of the current one, turned and scaled.
+    function push(x, y, rot, scale) {
+      var c = Math.cos(st.a), s = Math.sin(st.a);
+      stack.push(st);
+      st = { k: st.k * scale, a: st.a + rot, x: st.x + st.k * (x * c - y * s), y: st.y + st.k * (x * s + y * c) };
+    }
+    function pop() { st = stack.pop(); }
+    // Enlarges what follows about the point (x, y); unzoom() ends it.
+    function zoom(x, y, scale) { push(x, y, 0, scale); push(-x, -y, 0, 1); }
+    function unzoom() { pop(); pop(); }
+    function add(fill, stroke, w, path, glow, blur) {
+      var c = Math.cos(st.a), s = Math.sin(st.a);
+      var px = function (x, y) { return st.x + st.k * (x * c - y * s); };
+      var py = function (x, y) { return st.y + st.k * (x * s + y * c); };
+      var t = path.split(' ');
+      var d = [];
+      var n = 0;
+      while (n < t.length) {
+        var op = t[n];
+        var argc = SLEIGH_OP_ARGS[op];
+        var v = [];
+        for (var j = 1; j <= argc; j++) v.push(parseFloat(t[n + j]));
+        n += argc + 1;
+        if (op === 'Z') d.push(['Z']);
+        else if (op === 'C') d.push(['C', px(v[0], v[1]), py(v[0], v[1]), v[2] * st.k]);
+        else if (op === 'E') d.push(['E', px(v[0], v[1]), py(v[0], v[1]), v[2] * st.k, v[3] * st.k, v[4] + st.a]);
+        else if (op === 'Q') d.push(['Q', px(v[0], v[1]), py(v[0], v[1]), px(v[2], v[3]), py(v[2], v[3])]);
+        else d.push([op, px(v[0], v[1]), py(v[0], v[1])]);
+      }
+      shapes.push({ d: d, fill: fill, stroke: stroke, w: w * st.k, glow: glow || null, blur: blur || 0 });
+    }
+    function fill(color, path) { add(color, null, 0, path, null, 0); }
+    function stroke(color, w, path) { add(null, color, w, path, null, 0); }
+    function both(color, line, w, path) { add(color, line, w, path, null, 0); }
+
+    // One reindeer in mid-leap, facing right (its own frame: the body is
+    // 1.24 long). `far` ones are the darker partners on the other side.
+    function reindeer(far, redNose) {
+      var coat = far ? '#6f4320' : '#a0622d';
+      var shade = far ? '#553218' : '#7c4a21';
+      stroke(shade, 0.13, 'M 0.44 0.1 L 0.88 0.2 L 0.96 0.46');     // far front leg
+      stroke(shade, 0.13, 'M -0.44 0.1 L -0.72 0.4 L -1 0.5');      // far hind leg
+      fill('#f5e6c8', 'E -0.62 -0.14 0.14 0.09 -0.5');              // tail
+      stroke(coat, 0.14, 'M 0.36 0.14 L 0.74 0.32 L 0.68 0.58');    // near front leg
+      stroke(coat, 0.14, 'M -0.38 0.14 L -0.76 0.36 L -1.06 0.34'); // near hind leg
+      for (var h = 0; h < REINDEER_HOOVES.length; h++) {
+        fill('#2b1a0e', 'C ' + REINDEER_HOOVES[h][0] + ' ' + REINDEER_HOOVES[h][1] + ' 0.085');
+      }
+      fill(coat, 'E 0 0 0.62 0.3 0');                               // body
+      if (!far) fill('#c98a4b', 'E 0.02 0.15 0.4 0.11 0');          // pale belly
+      fill(coat, 'M 0.3 -0.22 L 0.56 -0.74 L 0.82 -0.56 L 0.6 0.1 Z'); // neck
+      stroke(far ? '#b8935f' : '#e7c08a', 0.07,
+        'M 0.64 -0.86 L 0.56 -1.26 M 0.6 -1.06 L 0.42 -1.2 M 0.59 -1.1 L 0.76 -1.3'); // antlers
+      fill(shade, 'E 0.58 -0.86 0.13 0.07 -0.6');                   // ear
+      fill(coat, 'E 0.8 -0.7 0.27 0.18 0.3');                       // head
+      fill('#1c1009', 'C 0.82 -0.78 0.045');                        // eye
+      if (redNose) add('#ef4444', null, 0, 'C 1.04 -0.61 0.11', '#ef4444', 8);
+      else fill('#2b1a0e', 'C 1.04 -0.61 0.075');
+    }
+
+    // What a reindeer wears: the harness in the fire's color with a gold
+    // bell, plus one item for the fire's power (or a saddle blanket in the
+    // fire's color when it has none).
+    function reindeerGear() {
+      var h;
+      stroke(gear, 0.1, 'M 0.26 -0.27 Q 0.4 0 0.3 0.27');           // chest strap
+      fill('#fbbf24', 'C 0.34 0.3 0.075');                          // bell
+      if (power === 'armor') {
+        // Steel barding, a neck plate and a plumed helmet
+        both('#94a3b8', '#e2e8f0', 0.04, 'M -0.56 -0.2 Q -0.1 -0.44 0.42 -0.26 L 0.46 0.1 Q 0 0.24 -0.58 0.06 Z');
+        stroke('#475569', 0.035, 'M -0.2 -0.31 L -0.2 0.13 M 0.14 -0.31 L 0.14 0.15');
+        fill('#e2e8f0', 'C -0.38 -0.08 0.04');
+        fill('#e2e8f0', 'C -0.03 -0.1 0.04');
+        fill('#e2e8f0', 'C 0.3 -0.08 0.04');
+        both('#94a3b8', '#e2e8f0', 0.035, 'M 0.38 -0.3 L 0.56 -0.66 L 0.76 -0.52 L 0.62 -0.12 Z');
+        fill(gear, 'M 0.68 -0.92 Q 0.5 -1.24 0.3 -1.02 Q 0.5 -1.04 0.6 -0.84 Z');
+        both('#94a3b8', '#e2e8f0', 0.035, 'M 0.54 -0.72 Q 0.64 -1 0.94 -0.86 L 1.02 -0.7 L 0.72 -0.64 Z');
+        stroke('#0f172a', 0.045, 'M 0.78 -0.79 L 0.93 -0.76');
+      } else if (power === 'fast') {
+        // Winged speed boots on every hoof
+        for (h = 0; h < REINDEER_HOOVES.length; h++) {
+          push(REINDEER_HOOVES[h][0], REINDEER_HOOVES[h][1], 0, 1.4);
+          if (h >= 2) fill('#f8fafc', 'M -0.08 -0.1 L -0.44 -0.32 L -0.3 -0.15 L -0.46 -0.15 L -0.3 -0.04 L -0.42 0.02 L -0.1 0.03 Z');
+          both(gear, '#1e293b', 0.03, 'M -0.11 -0.17 L 0.08 -0.17 L 0.1 -0.02 L 0.23 0.04 L 0.23 0.1 L -0.11 0.1 Z');
+          pop();
+        }
+      } else if (power === 'slow') {
+        // A snail shell on the back
+        both('#d97706', '#78350f', 0.045, 'C -0.06 -0.44 0.28');
+        stroke('#78350f', 0.045, 'M -0.06 -0.44 Q 0.08 -0.52 0.04 -0.38 Q -0.04 -0.28 -0.18 -0.38 Q -0.26 -0.56 -0.06 -0.62');
+      } else if (power === 'fragile') {
+        // Half an eggshell for a hat
+        zoom(0.76, -0.8, 1.4);
+        both('#fffbeb', '#a8a29e', 0.03, 'M 0.56 -0.8 Q 0.58 -1.14 0.8 -1.12 Q 1.02 -1.1 1 -0.8 L 0.92 -0.9 L 0.85 -0.8 L 0.78 -0.9 L 0.7 -0.8 L 0.63 -0.9 Z');
+        stroke('#a8a29e', 0.03, 'M 0.74 -1.1 L 0.8 -1 L 0.74 -0.94');
+        unzoom();
+      } else if (power === 'spin') {
+        // A propeller beanie
+        zoom(0.76, -0.8, 1.45);
+        fill(gear, 'M 0.58 -0.82 Q 0.76 -1.1 0.98 -0.8 Z');
+        stroke('#e2e8f0', 0.04, 'M 0.78 -0.96 L 0.78 -1.12');
+        fill('#fbbf24', 'E 0.62 -1.13 0.17 0.055 0.15');
+        fill('#ef4444', 'E 0.94 -1.13 0.17 0.055 -0.15');
+        fill('#f8fafc', 'C 0.78 -1.12 0.045');
+        unzoom();
+      } else if (power === 'wobble') {
+        // Dizzy: a swirl and two stars over the head
+        zoom(0.78, -1.1, 1.3);
+        stroke(gear, 0.05, 'M 0.78 -1.22 Q 0.9 -1.3 0.92 -1.18 Q 0.9 -1.04 0.74 -1.08 Q 0.58 -1.16 0.66 -1.32 Q 0.8 -1.48 1 -1.38');
+        fill('#fde047', 'C 0.46 -1.34 0.05');
+        fill('#fde047', 'C 1.12 -1.12 0.045');
+        unzoom();
+      } else if (power === 'mirror') {
+        // Mirrored shades
+        zoom(0.82, -0.76, 1.45);
+        stroke('#0f172a', 0.04, 'M 0.7 -0.84 L 0.54 -0.88');
+        both('#e0f2fe', gear, 0.035, 'M 0.68 -0.87 L 1 -0.8 L 0.95 -0.66 L 0.7 -0.71 Z');
+        stroke('#0f172a', 0.035, 'M 0.76 -0.82 L 0.84 -0.72');
+        unzoom();
+      } else if (power === 'tiny') {
+        // A little bow between the ears
+        zoom(0.66, -0.86, 1.6);
+        fill(gear, 'M 0.66 -0.92 L 0.48 -1.08 L 0.48 -0.8 Z');
+        fill(gear, 'M 0.66 -0.92 L 0.84 -1.1 L 0.86 -0.82 Z');
+        fill('#fdf2f8', 'C 0.66 -0.92 0.055');
+        unzoom();
+      } else if (power === 'giant') {
+        // A spiked collar
+        zoom(0.58, -0.38, 1.35);
+        stroke('#1f2937', 0.13, 'M 0.42 -0.46 L 0.74 -0.3');
+        fill('#e5e7eb', 'M 0.4 -0.54 L 0.2 -0.66 L 0.4 -0.4 Z');
+        fill('#e5e7eb', 'M 0.76 -0.36 L 0.96 -0.3 L 0.78 -0.22 Z');
+        fill('#e5e7eb', 'C 0.5 -0.42 0.04');
+        fill('#e5e7eb', 'C 0.59 -0.375 0.04');
+        fill('#e5e7eb', 'C 0.68 -0.33 0.04');
+        unzoom();
+      } else if (power === 'bouncy') {
+        // Springs under every hoof
+        for (h = 0; h < REINDEER_HOOVES.length; h++) {
+          push(REINDEER_HOOVES[h][0], REINDEER_HOOVES[h][1], 0, 1.3);
+          stroke('#cbd5e1', 0.045, 'M 0 0.06 L 0.09 0.11 L -0.09 0.17 L 0.09 0.23 L -0.09 0.29 L 0 0.34');
+          fill(gear, 'E 0 0.37 0.13 0.045 0');
+          pop();
+        }
+      } else if (power === 'magnet') {
+        // A horseshoe magnet strapped to the back
+        stroke('#dc2626', 0.12, 'M -0.22 -0.74 L -0.22 -0.5 Q -0.22 -0.3 -0.02 -0.3 Q 0.18 -0.3 0.18 -0.5 L 0.18 -0.74');
+        stroke('#e5e7eb', 0.12, 'M -0.22 -0.76 L -0.22 -0.68');
+        stroke('#e5e7eb', 0.12, 'M 0.18 -0.76 L 0.18 -0.68');
+      } else if (power === 'lucky') {
+        // A night-blue blanket with a gold star
+        both('#1e3a8a', '#fbbf24', 0.04, SLEIGH_BLANKET);
+        push(-0.07, -0.12, 0, 1);
+        fill(gear, 'M 0 -0.16 L 0.037 -0.052 L 0.152 -0.049 L 0.061 0.02 L 0.094 0.129 L 0 0.064 ' +
+          'L -0.094 0.129 L -0.061 0.02 L -0.152 -0.049 L -0.037 -0.052 Z');
+        pop();
+      } else if (power === 'jackpot') {
+        // A crown, and a blanket with a gold coin
+        both('#15803d', '#fbbf24', 0.04, SLEIGH_BLANKET);
+        fill('#fbbf24', 'C -0.07 -0.12 0.13');
+        stroke('#b45309', 0.03, 'C -0.07 -0.12 0.075');
+        zoom(0.76, -0.8, 1.45);
+        both('#fbbf24', '#b45309', 0.03, 'M 0.6 -0.84 L 0.55 -1.12 L 0.68 -0.99 L 0.76 -1.18 L 0.85 -0.99 L 0.98 -1.1 L 0.95 -0.82 Z');
+        unzoom();
+      } else if (rainbow) {
+        for (h = 0; h < SLEIGH_RAINBOW_STRIPES.length; h++) fill(SLEIGH_RAINBOW[h], SLEIGH_RAINBOW_STRIPES[h]);
+        stroke('#f8fafc', 0.04, SLEIGH_BLANKET);
+      } else {
+        both(gear, '#fbbf24', 0.04, SLEIGH_BLANKET);
+      }
+    }
+
+    push(0, 0, SLEIGH_TILT, 1);
+
+    // --- The sleigh, with Santa and the sack ---
+    push(-1.45, 0.05, 0, SLEIGH_SCALE);
+    fill('#3b82f6', 'M -0.9 -1.1 L -0.7 -1.2 L -0.62 -0.98 L -0.82 -0.9 Z');   // presents
+    fill('#fbbf24', 'M -0.62 -1.22 L -0.4 -1.18 L -0.44 -0.94 L -0.66 -0.98 Z');
+    both('#15803d', '#14532d', 0.04, 'M -0.97 -0.3 Q -1.14 -0.8 -0.84 -1 Q -0.6 -1.1 -0.4 -0.96 Q -0.18 -0.74 -0.28 -0.3 Z'); // sack
+    stroke('#fbbf24', 0.05, 'M -0.88 -0.93 Q -0.62 -0.86 -0.4 -0.92');            // its tie
+    fill('#dc2626', 'E 0.08 -0.4 0.3 0.36 0');                                    // coat
+    stroke('#f8fafc', 0.07, 'M 0.3 -0.62 L 0.35 -0.14');
+    fill('#f5c9a6', 'C 0.14 -0.86 0.19');                                         // face
+    fill('#f8fafc', 'M -0.03 -0.84 Q -0.06 -0.5 0.2 -0.48 Q 0.42 -0.54 0.35 -0.84 Q 0.26 -0.74 0.16 -0.76 Q 0.06 -0.74 -0.03 -0.84 Z'); // beard
+    fill('#f9a8a8', 'C 0.34 -0.85 0.05');                                         // nose
+    fill('#1c1009', 'C 0.23 -0.91 0.035');                                        // eye
+    fill('#dc2626', 'M 0.35 -0.98 Q 0.3 -1.3 0.02 -1.28 Q -0.22 -1.26 -0.36 -1.06 Q -0.14 -1.14 -0.07 -0.96 Z'); // hat
+    stroke('#f8fafc', 0.1, 'M -0.07 -0.97 Q 0.14 -1.07 0.35 -0.98');
+    fill('#f8fafc', 'C -0.38 -1.04 0.09');
+    stroke('#dc2626', 0.15, 'M 0.1 -0.42 L 0.46 -0.32');                          // arm on the reins
+    fill('#166534', 'C 0.52 -0.3 0.09');
+    stroke('#b91c1c', 0.17, 'M 0.24 -0.5 L 0.64 -0.86');                          // waving arm
+    stroke('#f8fafc', 0.19, 'M 0.63 -0.85 L 0.66 -0.88');
+    fill('#166534', 'C 0.74 -0.96 0.12');
+    stroke('#fbbf24', 0.08, 'M -1 0.42 Q -1.04 0.62 -0.8 0.62 L 0.7 0.62 Q 1.2 0.62 1.16 0.2 Q 1.12 0.02 0.96 0.1'); // runner
+    stroke('#fbbf24', 0.06, 'M -0.5 0.34 L -0.5 0.62 M 0.35 0.34 L 0.35 0.62');
+    add('#dc2626', null, 0, SLEIGH_BODY, '#ef4444', 14);
+    fill('#b91c1c', 'M -0.87 0.16 L 0.9 0.16 Q 0.8 0.34 0.5 0.34 L -0.72 0.34 Z');
+    stroke('#fbbf24', 0.06, SLEIGH_BODY);
+    push(-0.05, 0.02, 0, 1);                                                      // gold snowflake
+    stroke('#fde68a', 0.045, 'M -0.17 0 L 0.17 0 M -0.085 -0.147 L 0.085 0.147 M -0.085 0.147 L 0.085 -0.147');
+    pop();
+    pop();
+
+    // --- Reins: Santa's mitten -> each harness -> Rudolph ---
+    stroke('#fbbf24', 0.04, 'M -1.04 -0.19 Q -0.4 -0.3 0.25 -0.06 L 1.12 -0.12 L 2 -0.24');
+
+    // --- The team: the far-side partners first, then the near side ---
+    for (i = 0; i < SLEIGH_TEAM.length - 1; i++) {
+      push(SLEIGH_TEAM[i][0] + 0.14, SLEIGH_TEAM[i][1] - 0.17, SLEIGH_TEAM[i][2], REINDEER_SCALE);
+      reindeer(true, false);
+      stroke(gear, 0.1, 'M 0.26 -0.27 Q 0.4 0 0.3 0.27');
+      pop();
+    }
+    for (i = 0; i < SLEIGH_TEAM.length; i++) {
+      push(SLEIGH_TEAM[i][0], SLEIGH_TEAM[i][1], SLEIGH_TEAM[i][2], REINDEER_SCALE);
+      reindeer(false, i === SLEIGH_TEAM.length - 1);
+      reindeerGear();
+      pop();
+    }
+
+    pop();
+    return shapes;
   }
 
   var MOVE_KEYS = [
@@ -257,6 +572,11 @@
       onDifficultyUpdate: (callbacks && callbacks.onDifficultyUpdate) || function () {},
       onDeath: (callbacks && callbacks.onDeath) || function () {},
       onHit: (callbacks && callbacks.onHit) || function () {}, // asteroid hit that hurts but doesn't kill
+      // Christmas level: (stage) a snowflake froze one more part of a ship
+      // (1 .. FREEZE_STAGES - 1) — the ice-crack sound; and the ship froze
+      // solid and is crumbling (instead of onDeath) — the crumble sound.
+      onFreeze: (callbacks && callbacks.onFreeze) || function () {},
+      onShatter: (callbacks && callbacks.onShatter) || function () {},
       // Secret quests: fired once when the last level is won (start of the
       // 'complete' banner) — ui.js pays the coins and unlocks the skins.
       // (quest) with quest 'cookie' | 'xmas'.
@@ -562,7 +882,8 @@
         vy: 0,
         radius: PLAYER_RADIUS,
         color: color,
-        type: 'player'
+        type: 'player',
+        frozen: 0 // parts of the ship frozen by snowflake hits (0 .. FREEZE_STAGES)
       };
     }
 
@@ -672,13 +993,42 @@
 
     // Snowflake asteroid: the Christmas level's hazard. A burnt cookie in
     // everything but looks (style/tint 'snow', icy debris), so every
-    // asteroid rule applies and the randoms are createBurntCookie's 17.
+    // asteroid rule applies (except what a hit does: see freezeShip) and the
+    // randoms are createBurntCookie's 17. It falls XMAS_SNOW_SPEED faster.
     function createSnowAsteroid(width, height) {
       var a = createBurntCookie(width, height);
       a.color = SNOW_COLOR;
       a.style = 'snow';
       a.tint = 'snow';
+      a.vx *= XMAS_SNOW_SPEED;
+      a.vy *= XMAS_SNOW_SPEED;
       return a;
+    }
+
+    // One chunk of a ship that froze solid (startShatterSequence). The
+    // chunks start packed in the hull's footprint — 3 columns x 6 rows, the
+    // nose row narrower — and let go from the tail up (`delay` frames), then
+    // hop, drop and tumble. Randoms, in order: 1 size, 2 x jitter, 3 y jitter,
+    // 4 vx, 5 vy, 6 rotation, 7 spin, 8 corners, 9 delay jitter.
+    function createIceShard(ship, index) {
+      var R = ship.radius;
+      var rows = ICE_SHARD_COUNT / 3;
+      var col = index % 3 - 1;                 // -1, 0, 1
+      var row = Math.floor(index / 3);         // 0 (nose) .. rows - 1 (tail)
+      var taper = row === 0 ? 0.45 : 1;
+      var size = R * (0.34 + Math.random() * 0.22);                                              // 1
+      var x = ship.x + col * R * 0.52 * taper + (Math.random() - 0.5) * R * 0.2;                 // 2
+      var y = ship.y + (-1.3 + row * (2.4 / (rows - 1))) * R + (Math.random() - 0.5) * R * 0.2;  // 3
+      var vx = col * 0.9 + (Math.random() - 0.5) * 1.6;                                          // 4
+      var vy = -(0.5 + Math.random() * 2.2);                                                     // 5
+      var rotation = Math.random() * Math.PI * 2;                                                // 6
+      var spin = (Math.random() - 0.5) * 0.36;                                                   // 7
+      var sides = 3 + Math.floor(Math.random() * 3);                                             // 8
+      var delay = (rows - 1 - row) * 5 + Math.floor(Math.random() * 10);                         // 9
+      return {
+        x: x, y: y, vx: vx, vy: vy, rotation: rotation, spin: spin,
+        size: size, sides: sides, delay: delay, life: ICE_SHARD_LIFE
+      };
     }
 
     // The quest's W orb: appears low on the screen (away from the Giant
@@ -843,7 +1193,9 @@
         quest: null,          // active quest, see startQuest()
         // Holiday levels (see XMAS_LEVELS)
         snowflakeSpawnFrame: -1, // frame the drifting snowflake appears on (-1: never)
-        snowflake: null          // the drifting snowflake while it is on screen
+        snowflake: null,         // the drifting snowflake while it is on screen
+        shattered: false,        // the run ended with a ship frozen solid (startShatterSequence)
+        shards: []               // its ice chunks, see createIceShard()
       };
 
       mousePos = { x: w / 2, y: h / 2 };
@@ -1480,6 +1832,11 @@
               for (var t = 0; t < 10; t++) state.particles.push(createParticle(p.x, p.y, '#a855f7'));
               asteroidDestroyed = true;
               break;
+            } else if (asteroid.style === 'snow') {
+              // Christmas level: no hull damage — the ship freezes instead
+              freezeShip(p);
+              asteroidDestroyed = true;
+              break;
             } else {
               var damage = (config.isLocalMultiplayer || config.isCPUMultiplayer || config.online) ? 18 : 25;
               // Fire powers: Iron Forge shrugs hits off, Eggshell doubles them
@@ -1557,6 +1914,63 @@
       state.shipsDestroyed = true; // stop drawing the ships — they're debris now
     }
 
+    // A snowflake asteroid hit an unshielded ship: one more part of it
+    // freezes (the ice is drawn by drawShipIce). The last part freezes it
+    // solid and it shatters. Randoms, in order: the ring's 14 particles, 10
+    // createParticle, then the "FROZEN n/3" text id — or, on the last part,
+    // startShatterSequence's.
+    function freezeShip(p) {
+      p.frozen = Math.min(FREEZE_STAGES, p.frozen + 1);
+      createShockwaveRing(p.x, p.y, SNOW_COLOR, 14);
+      for (var n = 0; n < 10; n++) state.particles.push(createParticle(p.x, p.y, SNOW_WHITE));
+      if (p.frozen >= FREEZE_STAGES) {
+        startShatterSequence(p);
+        return;
+      }
+      shake = 14;
+      addFloatingText(p.x, p.y, 'FROZEN ' + p.frozen + '/' + FREEZE_STAGES, SNOW_COLOR, 1.25);
+      handlers.onFreeze(p.frozen);
+    }
+
+    // Frozen solid: the ship (both ships in a duo) becomes a block of ice
+    // chunks that crumbles away — the chunks let go from the tail up, hop,
+    // drop and tumble (updateDeathSequence) — and then it is game over, as
+    // for any destroyed hull. Fires onShatter instead of onDeath. Randoms,
+    // in order: per ship two rings (18 + 12 particles) and ICE_SHARD_COUNT
+    // shards (createIceShard's 9 each); then the "FROZEN SOLID" text id.
+    function startShatterSequence(frozenPlayer) {
+      if (state.dying) return;
+      state.dying = true;
+      state.shattered = true;
+      state.deathTimer = SHATTER_FRAMES;
+      shake = 26;
+      handlers.onShatter();
+      [state.player, state.player2].forEach(function (ship) {
+        if (!ship) return;
+        ship.frozen = FREEZE_STAGES;
+        createShockwaveRing(ship.x, ship.y, SNOW_COLOR, 18);
+        createShockwaveRing(ship.x, ship.y, SNOW_WHITE, 12);
+        for (var i = 0; i < ICE_SHARD_COUNT; i++) state.shards.push(createIceShard(ship, i));
+      });
+      addFloatingText(frozenPlayer.x, frozenPlayer.y - 46, 'FROZEN SOLID', SNOW_WHITE, 1.4);
+      state.shipsDestroyed = true; // the ships are ice chunks now
+    }
+
+    // The Christmas level is over (won or timed out): the snowflake
+    // asteroids still falling melt away — each bursts into 6 particles
+    // (createParticle, asteroid array order) — and the ships thaw, so
+    // nothing can freeze a ship during the banners or back in the nebula.
+    function endSnowstorm() {
+      for (var i = state.asteroids.length - 1; i >= 0; i--) {
+        var a = state.asteroids[i];
+        if (a.style !== 'snow') continue;
+        for (var n = 0; n < 6; n++) state.particles.push(createParticle(a.x, a.y, a.color));
+        state.asteroids.splice(i, 1);
+      }
+      state.player.frozen = 0;
+      if (state.player2) state.player2.frozen = 0;
+    }
+
     function updateDeathSequence() {
       // Aftermath only: debris flies, rings expand, asteroids keep drifting.
       for (var i = 0; i < state.asteroids.length; i++) {
@@ -1580,6 +1994,20 @@
         text.life -= 1;
         text.alpha = Math.max(0, text.life / 60);
         if (text.life <= 0) state.floatingTexts.splice(ft, 1);
+      }
+      // A ship that froze solid: its ice chunks wait their turn, then fall
+      for (var si = state.shards.length - 1; si >= 0; si--) {
+        var shard = state.shards[si];
+        if (shard.delay > 0) {
+          shard.delay--;
+          continue;
+        }
+        shard.vy += ICE_SHARD_GRAVITY;
+        shard.x += shard.vx;
+        shard.y += shard.vy;
+        shard.rotation += shard.spin;
+        shard.life--;
+        if (shard.life <= 0 || shard.y > canvas.height + 40) state.shards.splice(si, 1);
       }
       if (shake > 0) shake *= 0.9;
 
@@ -1762,6 +2190,7 @@
       q.phaseTimer = 120;
       q.boss = null;
       q.suns = [];
+      if (q.kind === 'xmas') endSnowstorm();
       handlers.onQuestEvent('levelWon', q.level, q.kind);
     }
 
@@ -1771,7 +2200,17 @@
       q.phaseTimer = 120;
       q.boss = null;
       q.suns = [];
+      if (q.kind === 'xmas') endSnowstorm();
       handlers.onQuestEvent('failed', q.level, q.kind);
+    }
+
+    // The Christmas level's `rain` and `burnt` chances are tuned for a screen
+    // XMAS_LEVEL_WIDTH wide and scale with the width (x0.5 .. x2), so a phone
+    // and a wide desktop window get the same blizzard — and the same presents
+    // — per inch. The cookie quest's chances are not scaled.
+    function questWidthScale() {
+      if (state.quest.kind !== 'xmas') return 1;
+      return Math.max(0.5, Math.min(2, canvas.width / XMAS_LEVEL_WIDTH));
     }
 
     // Phase machine + per-frame spawn rolls + boss motion. Runs in
@@ -1789,7 +2228,9 @@
     // waiting, the re-supply orb's 3 draws. Banner phases and the intro draw
     // nothing.
     // (The Christmas level rolls presents with `rain` and snowflake asteroids
-    // with `burnt`, through the same factories' draws.) A doorway that falls
+    // with `burnt` — both x questWidthScale — through the same factories' draws;
+    // when it is won or times out, endSnowstorm() draws 6 createParticle per
+    // snowflake asteroid still on screen, before the banner.) A doorway that falls
     // due while a quest is running waits: it is pushed back 10 s at a time.
     function updateQuest() {
       var q = state.quest;
@@ -1804,10 +2245,11 @@
       if (q.phase === 'play') {
         q.timer++;
         if (def.asteroids) spawnAsteroids(def.asteroids);
-        if (def.rain > 0 && Math.random() < def.rain) {
+        var widthScale = questWidthScale();
+        if (def.rain > 0 && Math.random() < def.rain * widthScale) {
           q.cookies.push(createQuestCookie(canvas.width));
         }
-        if (def.burnt > 0 && Math.random() < def.burnt) {
+        if (def.burnt > 0 && Math.random() < def.burnt * widthScale) {
           state.asteroids.push(q.kind === 'xmas'
             ? createSnowAsteroid(canvas.width, canvas.height)
             : createBurntCookie(canvas.width, canvas.height));
@@ -2742,160 +3184,55 @@
       ctx.restore();
     }
 
-    // One reindeer seen from above, heading up the screen: center (x, y),
-    // size s (nose to tail is about 1.1 s). Rudolph's nose glows red.
-    function drawReindeer(x, y, s, redNose) {
-      var side;
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = '#5b3a1e'; // legs
-      ctx.lineWidth = Math.max(1, s * 0.09);
-      ctx.beginPath();
-      for (side = -1; side <= 1; side += 2) {
-        ctx.moveTo(x + side * 0.12 * s, y - 0.2 * s);
-        ctx.lineTo(x + side * 0.3 * s, y - 0.36 * s);
-        ctx.moveTo(x + side * 0.12 * s, y + 0.2 * s);
-        ctx.lineTo(x + side * 0.3 * s, y + 0.4 * s);
-      }
-      ctx.stroke();
-      ctx.beginPath(); // body
-      ctx.ellipse(x, y, 0.2 * s, 0.4 * s, 0, 0, Math.PI * 2);
-      ctx.fillStyle = '#8b5a2b';
-      ctx.fill();
-      ctx.beginPath(); // tail
-      ctx.arc(x, y + 0.4 * s, 0.07 * s, 0, Math.PI * 2);
-      ctx.fillStyle = '#f8fafc';
-      ctx.fill();
-      ctx.strokeStyle = '#e7cfa3'; // antlers
-      ctx.lineWidth = Math.max(1, s * 0.07);
-      ctx.beginPath();
-      for (side = -1; side <= 1; side += 2) {
-        ctx.moveTo(x + side * 0.08 * s, y - 0.56 * s);
-        ctx.lineTo(x + side * 0.28 * s, y - 0.72 * s);
-        ctx.moveTo(x + side * 0.18 * s, y - 0.64 * s);
-        ctx.lineTo(x + side * 0.33 * s, y - 0.58 * s);
-      }
-      ctx.stroke();
-      ctx.beginPath(); // head
-      ctx.arc(x, y - 0.5 * s, 0.15 * s, 0, Math.PI * 2);
-      ctx.fillStyle = '#a9744a';
-      ctx.fill();
-      ctx.beginPath(); // nose
-      ctx.arc(x, y - 0.66 * s, 0.06 * s, 0, Math.PI * 2);
-      if (redNose) {
-        ctx.fillStyle = '#ef4444';
-        ctx.shadowBlur = 10;
-        ctx.shadowColor = '#ef4444';
-      } else {
-        ctx.fillStyle = '#3f2a1a';
-      }
-      ctx.fill();
-      ctx.shadowBlur = 0;
-    }
-
     // The Santa Sleigh skin's body, drawn in place of the rocket (local ship
-    // coordinates, R = ship radius, heading up): Rudolph out front, a pair of
-    // reindeer behind him, gold reins, and Santa in a red sleigh with the
-    // sack of presents at the back. The exhaust still fires from the tail.
-    function drawSantaSleigh(R, accent) {
-      var side;
+    // coordinates, R = ship radius): plays santaSleighShapes. `flame` is the
+    // pilot's equipped fire, which dresses the reindeer; the sleigh has no
+    // exhaust. The shape list only depends on (R, fire), so it is kept.
+    var sleighShapeCache = {};
+    var sleighShapeCount = 0;
+    function drawSantaSleigh(R, flame) {
+      var key = R + '|' + ((flame && flame.id) || '');
+      var shapes = sleighShapeCache[key];
+      if (!shapes) {
+        if (sleighShapeCount >= 12) { sleighShapeCache = {}; sleighShapeCount = 0; }
+        shapes = sleighShapeCache[key] = santaSleighShapes(R, flame || null);
+        sleighShapeCount++;
+      }
       ctx.save();
       ctx.lineCap = 'round';
-
-      // Reins: sleigh → the pair → Rudolph
-      ctx.strokeStyle = '#fbbf24';
-      ctx.lineWidth = Math.max(0.8, R * 0.05);
-      ctx.beginPath();
-      for (side = -1; side <= 1; side += 2) {
-        ctx.moveTo(side * R * 0.3, R * 0.2);
-        ctx.lineTo(side * R * 0.38, -R * 0.42);
-        ctx.lineTo(0, -R * 1.2);
-      }
-      ctx.stroke();
-
-      drawReindeer(0, -R * 1.2, R * 0.9, true);
-      drawReindeer(-R * 0.38, -R * 0.42, R * 0.85, false);
-      drawReindeer(R * 0.38, -R * 0.42, R * 0.85, false);
-
-      // Runners with a curled front and two struts each
-      ctx.strokeStyle = '#fde68a';
-      ctx.lineWidth = Math.max(1.2, R * 0.09);
-      ctx.beginPath();
-      for (side = -1; side <= 1; side += 2) {
-        ctx.moveTo(side * R * 0.78, R * 1.2);
-        ctx.lineTo(side * R * 0.78, R * 0.3);
-        ctx.quadraticCurveTo(side * R * 0.78, R * 0.02, side * R * 0.5, 0);
-        ctx.moveTo(side * R * 0.78, R * 0.5);
-        ctx.lineTo(side * R * 0.6, R * 0.5);
-        ctx.moveTo(side * R * 0.78, R * 0.95);
-        ctx.lineTo(side * R * 0.6, R * 0.95);
-      }
-      ctx.stroke();
-
-      // Sleigh body
-      var body = ctx.createLinearGradient(-R * 0.6, 0, R * 0.6, 0);
-      body.addColorStop(0, '#7f1d1d');
-      body.addColorStop(0.35, '#ef4444');
-      body.addColorStop(0.65, '#dc2626');
-      body.addColorStop(1, '#7f1d1d');
-      ctx.beginPath();
-      ctx.moveTo(-R * 0.6, R * 1.12);
-      ctx.lineTo(-R * 0.6, R * 0.4);
-      ctx.quadraticCurveTo(-R * 0.6, R * 0.08, 0, R * 0.08);
-      ctx.quadraticCurveTo(R * 0.6, R * 0.08, R * 0.6, R * 0.4);
-      ctx.lineTo(R * 0.6, R * 1.12);
-      ctx.closePath();
-      ctx.fillStyle = body;
-      ctx.shadowBlur = 14;
-      ctx.shadowColor = accent;
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = '#fbbf24';
-      ctx.lineWidth = 1.3;
-      ctx.stroke();
-
-      // Sack of presents at the back, tied with gold
-      ctx.beginPath();
-      ctx.arc(0, R * 0.88, R * 0.3, 0, Math.PI * 2);
-      ctx.fillStyle = '#15803d';
-      ctx.fill();
-      ctx.strokeStyle = '#14532d';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(0, R * 0.66, R * 0.06, 0, Math.PI * 2);
-      ctx.fillStyle = '#fbbf24';
-      ctx.fill();
-
-      // Santa from above: red shoulders, green mittens on the reins, white
-      // beard poking out in front, and the hat (white brim, red top, pom-pom)
-      ctx.beginPath();
-      ctx.ellipse(0, R * 0.42, R * 0.4, R * 0.24, 0, 0, Math.PI * 2);
-      ctx.fillStyle = '#dc2626';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      ctx.fillStyle = '#166534';
-      for (side = -1; side <= 1; side += 2) {
+      ctx.lineJoin = 'round';
+      for (var i = 0; i < shapes.length; i++) {
+        var sh = shapes[i];
         ctx.beginPath();
-        ctx.arc(side * R * 0.36, R * 0.24, R * 0.08, 0, Math.PI * 2);
-        ctx.fill();
+        for (var j = 0; j < sh.d.length; j++) {
+          var o = sh.d[j];
+          if (o[0] === 'M') ctx.moveTo(o[1], o[2]);
+          else if (o[0] === 'L') ctx.lineTo(o[1], o[2]);
+          else if (o[0] === 'Q') ctx.quadraticCurveTo(o[1], o[2], o[3], o[4]);
+          else if (o[0] === 'Z') ctx.closePath();
+          else if (o[0] === 'C') {
+            ctx.moveTo(o[1] + o[3], o[2]);
+            ctx.arc(o[1], o[2], o[3], 0, Math.PI * 2);
+          } else {
+            ctx.moveTo(o[1] + Math.cos(o[5]) * o[3], o[2] + Math.sin(o[5]) * o[3]);
+            ctx.ellipse(o[1], o[2], o[3], o[4], o[5], 0, Math.PI * 2);
+          }
+        }
+        if (sh.fill) {
+          if (sh.glow) {
+            ctx.shadowBlur = sh.blur;
+            ctx.shadowColor = sh.glow;
+          }
+          ctx.fillStyle = sh.fill;
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+        if (sh.stroke) {
+          ctx.strokeStyle = sh.stroke;
+          ctx.lineWidth = Math.max(0.7, sh.w);
+          ctx.stroke();
+        }
       }
-      ctx.fillStyle = '#f8fafc';
-      ctx.beginPath();
-      ctx.arc(0, R * 0.3, R * 0.17, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(0, R * 0.42, R * 0.21, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(0, R * 0.42, R * 0.15, 0, Math.PI * 2);
-      ctx.fillStyle = '#ef4444';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(R * 0.1, R * 0.5, R * 0.07, 0, Math.PI * 2);
-      ctx.fillStyle = '#f8fafc';
-      ctx.fill();
       ctx.restore();
     }
 
@@ -3171,6 +3508,109 @@
       ctx.restore();
     }
 
+    // The ice on a part-frozen ship (local ship coordinates, R = ship radius,
+    // heading up): a faceted block of ice that grips the tail and climbs a
+    // third of the way to the nose with every snowflake hit, with a jagged
+    // frost line on top, icicles underneath and a few cracks. On the Santa
+    // Sleigh the block lies along the team instead: it grips the back of the
+    // sleigh and climbs to Rudolph (SLEIGH_ICE).
+    function drawShipIce(R, frozen, sleigh) {
+      var halfW = R * (sleigh ? SLEIGH_ICE[0] : 1.3);
+      var top = R * (sleigh ? SLEIGH_ICE[1] : -1.75);
+      var bottom = R * (sleigh ? SLEIGH_ICE[2] : 1.3);
+      var edge = bottom - (bottom - top) * Math.min(1, frozen / FREEZE_STAGES);
+      var k, y;
+      ctx.save();
+      if (sleigh) {
+        ctx.rotate(SLEIGH_ICE_TURN);
+        ctx.translate(R * SLEIGH_ICE[3], 0);
+      }
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      // frost line, left to right
+      for (k = 0; k < ICE_FROST_LINE.length; k++) {
+        var fx = -halfW + (2 * halfW) * (k / (ICE_FROST_LINE.length - 1));
+        if (k === 0) ctx.moveTo(fx, edge + ICE_FROST_LINE[k] * R);
+        else ctx.lineTo(fx, edge + ICE_FROST_LINE[k] * R);
+      }
+      // right side down, icicles along the bottom, left side up
+      for (k = 1; k < ICE_SIDE_BULGE.length; k++) {
+        y = edge + (bottom - edge) * (k / (ICE_SIDE_BULGE.length - 1));
+        ctx.lineTo(halfW + ICE_SIDE_BULGE[k] * R, y);
+      }
+      for (k = 0; k < ICE_ICICLES.length; k++) {
+        ctx.lineTo(halfW * ICE_ICICLES[k][0], bottom + ICE_ICICLES[k][1] * R);
+      }
+      for (k = ICE_SIDE_BULGE.length - 1; k >= 1; k--) {
+        y = edge + (bottom - edge) * (k / (ICE_SIDE_BULGE.length - 1));
+        ctx.lineTo(-halfW - ICE_SIDE_BULGE[k] * R, y);
+      }
+      ctx.closePath();
+      var ice = ctx.createLinearGradient(0, edge, 0, bottom);
+      ice.addColorStop(0, 'rgba(240, 249, 255, 0.82)');
+      ice.addColorStop(0.45, 'rgba(186, 230, 253, 0.55)');
+      ice.addColorStop(1, 'rgba(56, 189, 248, 0.5)');
+      ctx.fillStyle = ice;
+      ctx.shadowBlur = 12;
+      ctx.shadowColor = SNOW_GLOW;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(240, 249, 255, 0.95)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      // cracks
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (k = 0; k < ICE_CRACKS.length; k++) {
+        for (var c = 0; c < ICE_CRACKS[k].length; c++) {
+          var px = halfW * ICE_CRACKS[k][c][0];
+          var py = edge + (bottom - edge) * ICE_CRACKS[k][c][1];
+          if (c === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // The ice chunks of a ship that froze solid: pale angular shards with a
+    // white rim and one facet line, fading out over their last half second.
+    function drawIceShards() {
+      if (!state.shards || !state.shards.length) return;
+      state.shards.forEach(function (sh) {
+        ctx.save();
+        ctx.translate(sh.x, sh.y);
+        ctx.rotate(sh.rotation);
+        ctx.globalAlpha = Math.max(0, Math.min(1, sh.life / 30));
+        ctx.beginPath();
+        for (var i = 0; i < sh.sides; i++) {
+          var ang = (i / sh.sides) * Math.PI * 2;
+          var r = sh.size * ICE_SHARD_RADII[i];
+          if (i === 0) ctx.moveTo(Math.cos(ang) * r, Math.sin(ang) * r);
+          else ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+        }
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.88)';
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = SNOW_GLOW;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = SNOW_WHITE;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        // facet: from the first corner through the middle
+        var back = (2 / sh.sides) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(sh.size, 0);
+        ctx.lineTo(Math.cos(back) * sh.size * 0.35, Math.sin(back) * sh.size * 0.35);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+      });
+    }
+
     function drawShips() {
       if (state.shipsDestroyed) return;
       [state.player, state.player2].forEach(function (p) {
@@ -3229,12 +3669,18 @@
         var winStops = (skin && skin.window) || ['#e0f2fe', '#67e8f9', '#0e7490'];
 
         // --- Rocket exhaust (behind the body); the fire style is Tailor gear ---
+        var isSleigh = !!(skin && skin.shape === 'sleigh');
         if (!isPaused && !state.isGameOver && !state.dying) {
           var flameDef = ownFlame || null;
           var fStyle = flameDef ? flameDef.style : 'classic';
+          // (drawn or not, this random is always taken: the iOS engine
+          // mirrors it draw for draw — Thrusters.swift)
           var flick = 0.8 + 0.35 * Math.abs(Math.sin(Date.now() / 47 + p.x)) + Math.random() * 0.15;
 
-          if (fStyle === 'rings') {
+          if (isSleigh) {
+            // The Santa Sleigh has no exhaust: its reindeer wear the fire
+            // instead (santaSleighShapes).
+          } else if (fStyle === 'rings') {
             // Expanding exhaust rings instead of a flame
             var ringCols = (flameDef && flameDef.ringColors) || ['#fb923c', '#fbbf24', '#fde68a'];
             ctx.lineWidth = 3;
@@ -3337,9 +3783,9 @@
           }
         }
 
-        if (skin && skin.shape === 'sleigh') {
+        if (isSleigh) {
           // The Santa Sleigh skin: reindeer and a sleigh instead of the rocket
-          drawSantaSleigh(R, accent);
+          drawSantaSleigh(R, ownFlame);
         } else {
           // --- Swept tail fins (tinted per player) ---
           ctx.beginPath();
@@ -3430,6 +3876,9 @@
           ctx.lineWidth = 1;
           ctx.stroke();
         }
+
+        // Christmas level: ice over the frozen part of the ship
+        if (p.frozen > 0) drawShipIce(R, p.frozen, isSleigh);
 
         // Shield Effect
         if (state.activeEffects.shield > 0) {
@@ -3719,6 +4168,7 @@
       drawAsteroids();
       drawCookies(); // secret cookie, quest cookies, the Giant Cookie
       drawShips();
+      drawIceShards(); // a ship that froze solid in the Christmas level
       drawFloatingTexts();
       drawEffectsHud();
       drawTutorial();
@@ -4045,7 +4495,8 @@
               x: Math.round(pair[1].x * 10) / 10,
               y: Math.round(pair[1].y * 10) / 10,
               vx: Math.round(pair[1].vx * 100) / 100,
-              vy: Math.round(pair[1].vy * 100) / 100
+              vy: Math.round(pair[1].vy * 100) / 100,
+              frozen: pair[1].frozen
             };
           }
         });
@@ -4080,10 +4531,15 @@
         out.asteroids = state.asteroids.map(function (a) {
           return { x: r1(a.x), y: r1(a.y), vx: r1(a.vx), vy: r1(a.vy), r: r1(a.radius), style: a.style };
         });
+        // Christmas level: a ship frozen solid and its ice chunks
+        out.shattered = state.shattered;
+        out.shards = state.shards.map(function (sh) {
+          return { x: r1(sh.x), y: r1(sh.y), delay: sh.delay, sides: sh.sides };
+        });
         return out;
       }
     };
   }
 
-  global.NeonNebula = { createGame: createGame };
+  global.NeonNebula = { createGame: createGame, santaSleighShapes: santaSleighShapes };
 })(window);

@@ -27,10 +27,40 @@ public enum GameConstants {
                       hint: "CRACK THE COOKIE JAR · DON'T TOUCH THE SUNS")
     ]
     /// XMAS_LEVELS: the Christmas level (one level: catch presents, dodge
-    /// snowflake asteroids), indexed like questLevels.
+    /// snowflake asteroids), indexed like questLevels. `rain` and `burnt`
+    /// are the chances on a screen `xmasLevelWidth` wide (questWidthScale).
+    /// It is a hard level: a blizzard of fast snowflakes, and a snowflake
+    /// that hits the ship freezes one more part of it instead of denting the
+    /// hull (freezeShip); frozen solid, the ship crumbles (startShatterSequence).
     public static let xmasLevels: [QuestLevelDef] = [
-        QuestLevelDef(name: "SNOWFALL", duration: 2700, goal: 20, rain: 0.05, burnt: 0.04, asteroids: 0,
-                      hint: "CATCH 20 PRESENTS · DODGE THE SNOWFLAKES")
+        QuestLevelDef(name: "BLIZZARD", duration: 2400, goal: 30, rain: 0.045, burnt: 0.1, asteroids: 0,
+                      hint: "CATCH 30 PRESENTS · DON'T FREEZE SOLID")
+    ]
+    /// XMAS_SNOW_SPEED: snowflake asteroids fall this much faster than burnt cookies.
+    public static let xmasSnowSpeed = 1.3
+    /// XMAS_LEVEL_WIDTH: the screen width `rain` and `burnt` are tuned for.
+    public static let xmasLevelWidth = 800.0
+    /// FREEZE_STAGES: snowflake hits that freeze a ship solid.
+    public static let freezeStages = 3
+    /// ICE_SHARD_COUNT: chunks a frozen ship crumbles into (3 columns x 6 rows).
+    public static let iceShardCount = 18
+    /// ICE_SHARD_LIFE: frames a chunk lasts once it has let go.
+    public static let iceShardLife = 110
+    /// ICE_SHARD_GRAVITY (px/frame^2)
+    public static let iceShardGravity = 0.2
+    /// SHATTER_FRAMES: the crumble plays for 2.5 s before game over.
+    public static let shatterFrames = 150
+    /// ICE_SHARD_RADII: corner distances of an ice chunk (x its size).
+    public static let iceShardRadii: [Double] = [1, 0.7, 0.95, 0.6, 0.85]
+    /// ICE_FROST_LINE / ICE_SIDE_BULGE / ICE_ICICLES / ICE_CRACKS: the fixed
+    /// shape of the ice on a part-frozen ship (drawShipIce; nothing random).
+    public static let iceFrostLine: [Double] = [0.10, -0.14, 0.06, -0.10, 0.12, -0.06, 0.08]
+    public static let iceSideBulge: [Double] = [0, 0.10, -0.04, 0.08]
+    public static let iceIcicles: [(Double, Double)] = [(0.6, 0.3), (0.35, 0), (0.1, 0.42), (-0.2, 0), (-0.5, 0.26), (-0.75, 0)]
+    public static let iceCracks: [[(Double, Double)]] = [
+        [(-0.5, 0.15), (-0.2, 0.42), (-0.35, 0.74)],
+        [(0.45, 0.1), (0.15, 0.46), (0.3, 0.82)],
+        [(-0.2, 0.42), (0.15, 0.46)]
     ]
     /// The level list of a quest kind (game.js questLevels()).
     public static func levels(for kind: QuestKind) -> [QuestLevelDef] {

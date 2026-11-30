@@ -58,6 +58,21 @@ final class XmasLevelTests: XCTestCase {
         XCTAssertEqual(snow.color, "#bae6fd")
         XCTAssertEqual(snow.vertices.count, 10)
         XCTAssertEqual(snow.y, -40)
+
+        // ... and falls xmasSnowSpeed faster than the burnt cookie it is built from
+        let burnt = engine.createBurntCookie(width: 800, height: 600)
+        XCTAssertEqual(GameConstants.xmasSnowSpeed, 1.3)
+        XCTAssertEqual(snow.vx, burnt.vx * 1.3, accuracy: 1e-12)
+        XCTAssertEqual(snow.vy, burnt.vy * 1.3, accuracy: 1e-12)
+        XCTAssertGreaterThan(snow.vy, 0)
+
+        let s0 = engine.rngCalls
+        let shard = engine.createIceShard(ship: engine.state!.player, index: 17)
+        XCTAssertEqual(engine.rngCalls - s0, 9, "size, x, y, vx, vy, rotation, spin, corners, delay")
+        XCTAssertEqual(shard.sides, 4, "3 + floor(0.5 * 3)")
+        XCTAssertEqual(shard.delay, 5, "the tail row lets go first: 0 * 5 + floor(0.5 * 10)")
+        XCTAssertEqual(shard.life, GameConstants.iceShardLife)
+        XCTAssertEqual(engine.createIceShard(ship: engine.state!.player, index: 0).delay, 30, "the nose row last")
     }
 
     /// A snowflake asteroid leaving the screen pays nothing (like a burnt cookie).
@@ -95,7 +110,7 @@ final class XmasLevelTests: XCTestCase {
         XCTAssertEqual(quest?.kind, .xmas)
         XCTAssertEqual(quest?.level, 1)
         XCTAssertEqual(quest?.phase, .intro)
-        XCTAssertEqual(quest?.goal, 20)
+        XCTAssertEqual(quest?.goal, 30)
         XCTAssertEqual(engine.debugPositions?.quest?.kind, .xmas)
         XCTAssertNil(engine.state?.snowflake)
         XCTAssertTrue(engine.state!.asteroids.isEmpty, "field wiped on the catch")
@@ -113,19 +128,33 @@ final class XmasLevelTests: XCTestCase {
     private func installXmas(_ engine: GameEngine, phase: QuestPhase, phaseTimer: Int = 120, collected: Int) {
         engine.clearField()
         engine.state!.quest = QuestState(kind: .xmas, level: 1, phase: phase, phaseTimer: phaseTimer, timer: 50,
-                                         goal: 20, collected: collected, cookies: [], boss: nil)
+                                         goal: 30, collected: collected, cookies: [], boss: nil)
     }
 
-    /// The 20th present wins the level; its one won banner leads straight to
+    /// A snowflake asteroid parked on a ship (it does not move).
+    private func addSnow(_ engine: GameEngine, on ship: Player) {
+        var snow = engine.createSnowAsteroid(width: 800, height: 600)
+        snow.x = ship.x; snow.y = ship.y; snow.vx = 0; snow.vy = 0
+        engine.state!.asteroids.append(snow)
+    }
+
+    /// The 30th present wins the level; its one won banner leads straight to
     /// the 'complete' banner (there is no level 2) and the prize callback.
-    func testTwentiethPresentWinsAndCompletes() {
+    /// Winning melts the ice and the snowflake asteroids still falling.
+    func testThirtiethPresentWinsAndCompletes() {
         let (engine, delegate) = makeEngine({ $0.initialDifficulty = 0.3; $0.holiday = .xmas; $0.snowflakeSpawnFrame = 100_000 },
                                             rng: ConstantRNG(0.5))
-        installXmas(engine, phase: .play, collected: 19)
+        installXmas(engine, phase: .play, collected: 29)
         let p = engine.state!.player
         engine.state!.quest!.cookies = [QuestCookie(id: "gift", x: p.x, y: p.y, vx: 0, vy: 0, rotation: 0, spin: 0)]
+        engine.state!.player.frozen = 2
+        var far = engine.createSnowAsteroid(width: 800, height: 600)
+        far.x = 80; far.y = 80; far.vx = 0; far.vy = 0
+        engine.state!.asteroids.append(far)
         engine.tick()
-        XCTAssertEqual(engine.state?.quest?.collected, 20)
+        XCTAssertEqual(engine.state?.player.frozen, 0, "the ice melts")
+        XCTAssertTrue(engine.state!.asteroids.isEmpty, "the snowflake asteroids melt away")
+        XCTAssertEqual(engine.state?.quest?.collected, 30)
         XCTAssertEqual(engine.state?.quest?.phase, .won)
         XCTAssertEqual(engine.state?.score, 50)
         XCTAssertEqual(delegate.questEvents, ["levelWon:1:xmas"])
@@ -139,18 +168,220 @@ final class XmasLevelTests: XCTestCase {
         XCTAssertEqual(delegate.questCompleteKinds, [.xmas], "fired exactly once")
     }
 
-    func testClockRunsOutAfter2700Frames() {
-        let (engine, delegate) = makeEngine { $0.initialDifficulty = 0.3; $0.holiday = .xmas; $0.snowflakeSpawnFrame = 100_000 }
+    /// The clock runs out: "TIME'S UP", and the storm ends with it — the ice
+    /// melts and each snowflake asteroid bursts into 6 particles, last first
+    /// (other asteroids stay).
+    func testClockRunsOutAfter2400Frames() {
+        let (engine, delegate) = makeEngine({ $0.initialDifficulty = 0.3; $0.holiday = .xmas; $0.snowflakeSpawnFrame = 100_000 },
+                                            rng: ConstantRNG(0.99))
         installXmas(engine, phase: .play, collected: 7)
         XCTAssertEqual(GameConstants.xmasLevels.count, 1)
-        XCTAssertEqual(GameConstants.xmasLevels[0].duration, 2700)
-        engine.state!.quest!.timer = 2699
+        XCTAssertEqual(GameConstants.xmasLevels[0].name, "BLIZZARD")
+        XCTAssertEqual(GameConstants.xmasLevels[0].duration, 2400)
+        XCTAssertEqual(GameConstants.xmasLevels[0].goal, 30)
+        engine.state!.quest!.timer = 2399
+        engine.state!.player.frozen = 2
+        for x in [100.0, 700.0] {
+            var snow = engine.createSnowAsteroid(width: 800, height: 600)
+            snow.x = x; snow.y = 100; snow.vx = 0; snow.vy = 0
+            engine.state!.asteroids.append(snow)
+        }
+        _ = engine.addAsteroid(x: 400, y: 80)
+        // endSnowstorm() itself: exact particles and order
+        var melt = engine.state!
+        engine.state!.particles = []
+        let before = engine.rngCalls
+        engine.endSnowstorm()
+        XCTAssertEqual(engine.rngCalls - before, 2 * 6 * 5, "6 createParticle per snowflake asteroid")
+        XCTAssertEqual(engine.state!.particles.count, 12)
+        XCTAssertEqual(engine.state!.particles.first?.x, 700, "the last asteroid bursts first, like game.js")
+        XCTAssertEqual(engine.state!.particles.last?.x, 100)
+        // ... and through the clock
+        melt.particles = []
+        engine.state = melt
         engine.tick()
+        XCTAssertEqual(engine.state?.player.frozen, 0, "the ice melts")
+        XCTAssertEqual(engine.state!.asteroids.map(\.style), [.rocky], "only the snowflake asteroids melt")
         XCTAssertEqual(engine.state?.quest?.phase, .failed)
         XCTAssertEqual(delegate.questEvents, ["failed:1:xmas"])
         for _ in 0..<120 { engine.tick() }
         XCTAssertNil(engine.state?.quest)
         XCTAssertEqual(delegate.questCompletes, 0)
+    }
+
+    // MARK: Freezing
+
+    /// A snowflake asteroid that hits the ship does not dent the hull: one
+    /// more part of the ship freezes, engine(_:didFreezeShipToStage:) fires
+    /// (the crack sound) and the snowflake is used up.
+    func testSnowflakeHitFreezesOnePart() {
+        let (engine, delegate) = makeEngine({ $0.initialDifficulty = 0.3 }, rng: ConstantRNG(0.5))
+        engine.clearField()
+        addSnow(engine, on: engine.state!.player)
+        let before = engine.rngCalls
+        engine.updateAsteroids()
+        XCTAssertEqual(engine.state?.player.frozen, 1)
+        XCTAssertEqual(delegate.freezes, [1])
+        XCTAssertEqual(engine.state?.health, 100, "no hull damage")
+        XCTAssertTrue(delegate.healths.isEmpty)
+        XCTAssertEqual(delegate.hits, 0, "not a hull hit: no hit sound")
+        XCTAssertEqual(engine.state?.hitCount, 0)
+        XCTAssertTrue(engine.state!.asteroids.isEmpty, "the snowflake is used up")
+        XCTAssertEqual(engine.state!.floatingTexts.last?.text, "FROZEN 1/3")
+        XCTAssertEqual(engine.state!.particles.count, 14 + 10)
+        XCTAssertEqual(engine.rngCalls - before, 14 * 2 + 10 * 5 + 1, "ring, particles, text id")
+        XCTAssertFalse(engine.state!.dying)
+        XCTAssertEqual(engine.debugPositions?.frozen1, 1)
+
+        addSnow(engine, on: engine.state!.player)
+        engine.updateAsteroids()
+        XCTAssertEqual(engine.state?.player.frozen, 2)
+        XCTAssertEqual(delegate.freezes, [1, 2])
+        XCTAssertEqual(delegate.shatters, 0)
+    }
+
+    /// A shield soaks a snowflake up like any asteroid, and hot overthrusters
+    /// ram it aside: neither freezes the ship. Flame powers do not matter.
+    func testShieldAndOverthrustersStopTheFreeze() {
+        let (shielded, d1) = makeEngine { $0.initialDifficulty = 0.3 }
+        shielded.clearField()
+        shielded.state!.activeEffects.shield = 500
+        addSnow(shielded, on: shielded.state!.player)
+        shielded.updateAsteroids()
+        XCTAssertEqual(shielded.state?.player.frozen, 0)
+        XCTAssertEqual(shielded.state?.activeEffects.shield, 400)
+        XCTAssertTrue(shielded.state!.asteroids.isEmpty)
+        XCTAssertTrue(d1.freezes.isEmpty)
+
+        let (boosted, d2) = makeEngine { $0.initialDifficulty = 0.3 }
+        boosted.clearField()
+        boosted.state!.activeEffects.speedBoost = 500
+        var snow = boosted.createSnowAsteroid(width: 800, height: 600)
+        snow.x = boosted.state!.player.x + 10; snow.y = boosted.state!.player.y; snow.vx = 0; snow.vy = 0
+        boosted.state!.asteroids.append(snow)
+        boosted.updateAsteroids()
+        XCTAssertEqual(boosted.state?.player.frozen, 0)
+        XCTAssertEqual(boosted.state!.asteroids.count, 1, "rammed aside, not destroyed")
+        XCTAssertTrue(d2.freezes.isEmpty)
+
+        // Eggshell Ember doubles hull damage, but a freeze is a freeze
+        let (fragile, d3) = makeEngine {
+            $0.initialDifficulty = 0.3
+            $0.flame = GearCatalog.flames.first { $0.power == .fragile }
+        }
+        fragile.clearField()
+        addSnow(fragile, on: fragile.state!.player)
+        fragile.updateAsteroids()
+        XCTAssertEqual(fragile.state?.player.frozen, 1)
+        XCTAssertEqual(fragile.state?.health, 100)
+        XCTAssertEqual(d3.freezes, [1])
+    }
+
+    /// The third hit freezes the ship solid: it shatters into 18 ice chunks
+    /// (engineDidShatter, not engineDidStartDeath), which crumble for
+    /// shatterFrames before game over.
+    func testThirdHitShattersTheShip() {
+        let (engine, delegate) = makeEngine({ $0.initialDifficulty = 0.3 }, rng: ConstantRNG(0.5))
+        engine.clearField()
+        engine.state!.player.frozen = 2
+        engine.state!.score = 340
+        let ship = engine.state!.player
+        addSnow(engine, on: ship)
+        let before = engine.rngCalls
+        engine.updateAsteroids()
+        XCTAssertEqual(engine.rngCalls - before, (14 * 2 + 10 * 5) + (18 + 12) * 2 + 18 * 9 + 1,
+                       "freeze ring + particles, two shatter rings, 18 chunks, text id")
+        XCTAssertEqual(engine.state?.player.frozen, 3)
+        XCTAssertTrue(engine.state!.dying)
+        XCTAssertTrue(engine.state!.shattered)
+        XCTAssertTrue(engine.state!.shipsDestroyed, "the ships are ice chunks now")
+        XCTAssertEqual(engine.state?.deathTimer, GameConstants.shatterFrames)
+        XCTAssertEqual(delegate.shatters, 1)
+        XCTAssertEqual(delegate.freezes, [], "the last part reports a shatter, not a freeze")
+        XCTAssertEqual(delegate.deaths, 0, "no explosion sound")
+        XCTAssertEqual(delegate.hits, 0)
+        XCTAssertEqual(engine.state?.health, 100)
+        XCTAssertEqual(engine.state!.floatingTexts.last?.text, "FROZEN SOLID")
+        let shards = engine.state!.shards
+        XCTAssertEqual(shards.count, GameConstants.iceShardCount)
+        XCTAssertTrue(shards.allSatisfy { abs($0.x - ship.x) < 30 && abs($0.y - ship.y) < 45 }, "packed in the hull")
+        XCTAssertEqual(shards.map(\.delay).max(), 30)
+        XCTAssertEqual(engine.debugPositions?.shattered, true)
+        XCTAssertEqual(engine.debugPositions?.shards.count, 18)
+
+        // A second snowflake on the same frame cannot shatter it twice
+        engine.freezeShip(.player1)
+        XCTAssertEqual(engine.state?.player.frozen, 3)
+        XCTAssertEqual(engine.state!.shards.count, 18)
+        XCTAssertEqual(delegate.shatters, 1)
+
+        // The crumble: a chunk waits `delay` frames, then hops and drops
+        let tail = shards[17], nose = shards[0]
+        for _ in 0..<6 { engine.tick() }
+        XCTAssertEqual(engine.state!.shards[17].delay, 0)
+        XCTAssertEqual(engine.state!.shards[17].life, GameConstants.iceShardLife - 1, "the tail chunk let go on the 6th frame")
+        XCTAssertNotEqual(engine.state!.shards[17].y, tail.y)
+        XCTAssertEqual(engine.state!.shards[0].y, nose.y, "the nose chunk is still waiting")
+        XCTAssertEqual(engine.state!.shards[0].delay, 24)
+        XCTAssertNil(delegate.gameOverScore)
+        for _ in 6..<(GameConstants.shatterFrames - 1) { engine.tick() }
+        XCTAssertNil(delegate.gameOverScore, "still crumbling on frame 149")
+        engine.tick()
+        XCTAssertEqual(delegate.gameOverScore, 340, "game over 150 frames after the shatter")
+        XCTAssertLessThan(engine.state!.shards.count, 18, "the first chunks have melted or fallen away")
+    }
+
+    /// Two pilots: each ship freezes on its own, but one frozen solid takes
+    /// both with it — 18 chunks per ship.
+    func testOneShipFrozenSolidShattersBoth() {
+        let (engine, delegate) = makeEngine({ $0.initialDifficulty = 0.3; $0.isLocalMultiplayer = true }, rng: ConstantRNG(0.5))
+        engine.clearField()
+        let p2 = try! XCTUnwrap(engine.state!.player2)
+        addSnow(engine, on: p2)
+        engine.updateAsteroids()
+        XCTAssertEqual(engine.state?.player.frozen, 0)
+        XCTAssertEqual(engine.state?.player2?.frozen, 1, "only the ship that was hit")
+        XCTAssertEqual(engine.debugPositions?.frozen2, 1)
+        XCTAssertEqual(delegate.freezes, [1])
+
+        engine.state!.player2!.frozen = 2
+        addSnow(engine, on: p2)
+        engine.updateAsteroids()
+        XCTAssertEqual(delegate.shatters, 1)
+        XCTAssertEqual(engine.state?.player.frozen, 3)
+        XCTAssertEqual(engine.state?.player2?.frozen, 3)
+        XCTAssertEqual(engine.state!.shards.count, 36)
+        let p1 = engine.state!.player
+        XCTAssertTrue(engine.state!.shards[..<18].allSatisfy { abs($0.x - p1.x) < 30 }, "pilot 1's chunks first")
+        XCTAssertTrue(engine.state!.shards[18...].allSatisfy { abs($0.x - p2.x) < 30 })
+    }
+
+    /// The blizzard is tuned for an 800 px wide screen: presents and
+    /// snowflakes both scale with the width (x0.5 ... x2). The cookie quest
+    /// is not scaled.
+    func testChancesScaleWithTheScreenWidth() {
+        for (width, scale) in [(390.0, 0.5), (640.0, 0.8), (800.0, 1.0), (1200.0, 1.5), (1600.0, 2.0), (2400.0, 2.0)] {
+            let (engine, _) = makeEngine({ $0.initialDifficulty = 0.3 }, world: WorldSize(width: width, height: 600))
+            installXmas(engine, phase: .play, collected: 0)
+            XCTAssertEqual(engine.questWidthScale, scale, accuracy: 1e-12, "\(width)")
+            engine.state!.quest!.kind = .cookie
+            XCTAssertEqual(engine.questWidthScale, 1, "the cookie quest is not scaled (\(width))")
+        }
+        // A roll of 0.07: at 800 px it misses the presents (0.045) and brings
+        // a snowflake (0.1); at 1600 px both chances double and both hit; at
+        // 400 px both halve and both miss.
+        func spawns(_ width: Double) -> (presents: Int, snow: Int) {
+            let (engine, _) = makeEngine({ $0.initialDifficulty = 0.3 }, rng: ConstantRNG(0.07),
+                                         world: WorldSize(width: width, height: 600))
+            installXmas(engine, phase: .play, collected: 0)
+            engine.tick()
+            return (engine.state!.quest!.cookies.count, engine.state!.asteroids.filter { $0.style == .snow }.count)
+        }
+        XCTAssertEqual(spawns(800).presents, 0)
+        XCTAssertEqual(spawns(800).snow, 1)
+        XCTAssertEqual(spawns(1600).presents, 1)
+        XCTAssertEqual(spawns(1600).snow, 1)
+        XCTAssertEqual(spawns(400).snow, 0, "half the chance on a narrow phone: 0.07 is not < 0.05")
     }
 
     /// A doorway that falls due while a quest is running waits 10 s, and a
