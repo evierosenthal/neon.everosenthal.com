@@ -49,7 +49,7 @@ Sound effects (from [Pixabay](https://pixabay.com/)):
   synthesised by `tools/compose-cookie-quest-music.py` (edit the note tables there and re-run
   it to change the tune; it writes the web and iOS copies)
   (16 bars, 104 BPM, E-B-C#m-A); loops while the menu is up and stops when a mission starts
-- `sounds/ice-crack.m4a` and `sounds/ice-shatter.m4a` — the Christmas level's freeze crack and
+- `sounds/ice-crack.m4a` and `sounds/ice-shatter.m4a` — the Christmas level's freeze crunch and
   the crumble of a ship frozen solid, synthesised by `tools/compose-ice-sounds.py` (re-run it to
   change them; it writes the web and iOS copies)
 
@@ -236,7 +236,7 @@ with the W orb that drops in at the start. The cookie quest's music plays. The n
 screen 800 px wide and scale with the width, so a phone and a desktop get the same crowding.
 
 **Freezing.** A snowflake does no hull damage: each hit freezes another third of the ship (ice
-creeps up from the tail, with a crack — `sounds/ice-crack.m4a`). The third hit (`FREEZE_STAGES`)
+creeps up from the tail, with a crunch — `sounds/ice-crack.m4a`). The third hit (`FREEZE_STAGES`)
 freezes it solid: the ship turns into ice chunks that crumble away from the tail up
 (`sounds/ice-shatter.m4a`) and the run is over — in a duo both ships crumble. A shield still absorbs a hit and overthrusters
 still ram snowflakes aside. The ice melts when the level ends.

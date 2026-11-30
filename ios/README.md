@@ -96,7 +96,7 @@ During Christmas week (December 18–26, the device's clock) a snowflake also
 drifts across local runs started on Medium, 10–30 s in. Catching it starts
 the Christmas level, BLIZZARD: catch 30 falling presents in 40 s through a
 thick fall of snowflake asteroids. A snowflake does no hull damage: each hit
-freezes another third of the ship (`engine(_:didFreezeShipToStage:)`, a crack
+freezes another third of the ship (`engine(_:didFreezeShipToStage:)`, a crunch
 — `ice-crack.m4a`), and the third freezes it solid: it crumbles into ice
 chunks (`engineDidShatter(_:)`, `ice-shatter.m4a`) and the run is over. Both
 sounds come from `tools/compose-ice-sounds.py` at the repo root. Winning

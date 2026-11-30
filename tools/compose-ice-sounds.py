@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Synthesises the Christmas level's two ice sounds:
 
-  ice-crack.m4a    a snowflake freezes part of the ship: one sharp crack, a
-                   short rattle of hairline cracks and a falling "ping"
-                   (a bit over half a second)
+  ice-crack.m4a    a snowflake freezes part of the ship: a crunch, like a
+                   big bite through something crisp, a second bite and a
+                   small last munch (a bit over half a second). The older
+                   sound, a sharp ice crack with a falling "ping", is still
+                   here: pass --crack to get it back.
   ice-shatter.m4a  the ship is frozen solid and crumbles: a big crack and
                    thump, then a cascade of crunching chunks and glassy
                    tinkles that thins out as the last pieces settle (a
@@ -15,6 +17,7 @@ the numbers below. Needs numpy; on macOS `afconvert` turns the WAVs into the
 AAC .m4a files the game plays.
 
     python3 tools/compose-ice-sounds.py            # writes all four files
+    python3 tools/compose-ice-sounds.py --crack    # the freeze is a crack, not a crunch
     python3 tools/compose-ice-sounds.py --wav-only
 
 Outputs: www/sounds/ice-*.m4a and ios/NitroNebula/Resources/Sounds/ice-*.m4a
@@ -111,6 +114,41 @@ def crack(mix, at, gain, low=True):
 
 
 # --- ice-crack: part of the ship freezes ----------------------------------
+
+def bite(mix, at, seconds, gain):
+    """One crunch: a short, lumpy burst of mid noise (the bite going
+    through), a spray of tiny snaps packed into it (the crisp bits
+    breaking), and the knock of the jaw closing."""
+    n = int(seconds * SR)
+    t = np.arange(n) / SR
+    # the body: gritty, not hissy; loud at once, gone by the end
+    lumps = np.abs(band_noise(seconds, 35, 140)) ** 1.2
+    env = (1 - np.exp(-t / 0.002)) * np.exp(-1.8 * t / seconds) * (0.15 + 0.85 * lumps)
+    mix.add(band_noise(seconds, 260, 3200) * env, at, gain * 0.9)
+    mix.add(band_noise(seconds, 1800, 6500) * env ** 1.5, at, gain * 0.25)
+    # the crisp bits, all through the bite (a few more early on)
+    for _ in range(int(330 * seconds)):
+        when = seconds * rng.random() ** 1.25 * 0.95
+        g = gain * rng.uniform(0.25, 0.9) * (1 - 0.6 * when / seconds)
+        mix.add(click(rng.uniform(450, 1400), rng.uniform(3000, 7000), rng.uniform(0.002, 0.008)),
+                at + when, g, rng.uniform(-0.6, 0.6))
+    mix.add(thump(190, 75, 0.07), at, gain * 0.55)
+
+
+def compose_crunch():
+    """The freeze sound: crunch, crunch, munch."""
+    global rng
+    kept, rng = rng, np.random.default_rng(1031)   # its own dice: the shatter's stay as they were
+    mix = Mix(0.66)
+    bite(mix, 0.004, 0.17, 1.0)
+    bite(mix, 0.2, 0.15, 0.8)
+    bite(mix, 0.39, 0.11, 0.5)
+    # a little frost in the air, so it still belongs to the ice
+    mix.add(band_noise(0.3, 5000, 12000) * decay(int(0.3 * SR), 0.28), 0.01, 0.03)
+    pcm = mix.render(drive=1.8)
+    rng = kept
+    return pcm
+
 
 def compose_crack():
     mix = Mix(0.7)
@@ -209,5 +247,9 @@ def write(name, pcm):
         print('wrote', t)
 
 
-write('ice-crack', compose_crack())
+# (the crack is always composed, so the shatter that follows it draws the
+# same random numbers whichever freeze sound is written)
+crack_pcm = compose_crack()
+crunch_pcm = compose_crunch()
+write('ice-crack', crack_pcm if '--crack' in sys.argv else crunch_pcm)
 write('ice-shatter', compose_shatter())

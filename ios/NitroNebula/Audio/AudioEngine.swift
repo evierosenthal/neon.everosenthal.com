@@ -25,7 +25,7 @@ final class AudioEngine {
     let fanfare = SoundEffect(resource: "new-high-score", ext: "mp3", level: AudioEngine.newHighLevel)
     let death = SoundEffect(resource: "crash-death", ext: "mp3", level: AudioEngine.deathLevel, tail: AudioEngine.deathTail)
     let hit = SoundEffect(resource: "asteroid-hit", ext: "mp3", level: AudioEngine.hitLevel, tail: AudioEngine.hitTail)
-    /// Christmas level: a snowflake freezes part of the ship (a sharp crack),
+    /// Christmas level: a snowflake freezes part of the ship (a crunch),
     /// and the ship frozen solid crumbles to pieces (ui.js playFreezeSound /
     /// playShatterSound). Synthesised by tools/compose-ice-sounds.py.
     let iceCrack = SoundEffect(resource: "ice-crack", ext: "m4a", level: AudioEngine.iceCrackLevel)
@@ -131,7 +131,7 @@ final class AudioEngine {
 
     func playHit() { hit.play() }
     func playDeath() { death.play() }
-    /// Part of the ship froze: the crack restarts on every hit.
+    /// Part of the ship froze: the crunch restarts on every hit.
     func playIceCrack() { iceCrack.play() }
     /// Frozen solid: the crumble takes over from any crack still ringing.
     func playIceShatter() {
