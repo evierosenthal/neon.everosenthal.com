@@ -277,7 +277,9 @@ fire's color, plus one item for the fire's power:
 The whole picture is one list of shapes built by `santaSleighShapes(R, flame)` in `game.js`
 (exported on `NeonNebula`). The game canvas, the Tailor card, the home rocket and the flyby all
 play that list, and the iOS app's `SleighArt.swift` is a line-for-line twin checked against it by
-a test — change the path strings in both or in neither. The fire's powers and its thruster
+a test — change the path strings in both or in neither. It is shaded like the fancy rockets: a shape
+with `grad` is filled with a gradient (the sleigh, Santa, the sack, the reindeer), and the sleigh,
+the three near reindeer (in the fire's color) and Rudolph's nose glow. The fire's powers and its thruster
 sparks work as on any ship; only the exhaust drawing is replaced. A freezing sleigh's ice lies
 along the team, from the back of the sleigh to Rudolph (`SLEIGH_ICE`).
 

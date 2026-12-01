@@ -46,6 +46,14 @@ final class SleighArtTests: XCTestCase {
                     XCTAssertEqual(a.glow?.css, b["glow"] as? String, "\(at): glow")
                     XCTAssertEqual(a.w, (b["w"] as? NSNumber)?.doubleValue ?? .nan, accuracy: 1e-9, "\(at): width")
                     XCTAssertEqual(a.blur, (b["blur"] as? NSNumber)?.doubleValue ?? .nan, accuracy: 1e-9, "\(at): blur")
+                    let webGrad = b["grad"] as? [String: Any]
+                    XCTAssertEqual(a.grad == nil, webGrad == nil, "\(at): shaded")
+                    if let grad = a.grad, let webGrad {
+                        XCTAssertEqual(grad.stops.map(\.css), webGrad["stops"] as? [String], "\(at): gradient colors")
+                        for (key, mine) in [("x0", grad.x0), ("y0", grad.y0), ("x1", grad.x1), ("y1", grad.y1)] {
+                            XCTAssertEqual(mine, (webGrad[key] as? NSNumber)?.doubleValue ?? .nan, accuracy: 1e-9, "\(at): gradient \(key)")
+                        }
+                    }
                     let ops = try XCTUnwrap(b["d"] as? [[Any]], "\(at): d")
                     XCTAssertEqual(a.d.count, ops.count, "\(at): op count")
                     guard a.d.count == ops.count else { continue }
@@ -73,7 +81,8 @@ final class SleighArtTests: XCTestCase {
         let plain = SleighArt.shapes(R: 15, flame: nil)
         XCTAssertEqual(plain, SleighArt.shapes(R: 15, flame: GearCatalog.flame(id: "classic")),
                        "no fire is dressed like Classic Fire")
-        XCTAssertEqual(plain.filter { $0.glow != nil }.count, 2, "only the sleigh and Rudolph's nose glow")
+        XCTAssertEqual(plain.filter { $0.glow != nil }.count, 5, "the sleigh, the three near reindeer and Rudolph's nose glow")
+        XCTAssertGreaterThanOrEqual(plain.filter { $0.grad != nil }.count, 15, "shaded like a rocket's hull")
 
         var looks: [[SleighShape]] = []
         for flame in GearCatalog.flames {

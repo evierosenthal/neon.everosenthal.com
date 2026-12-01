@@ -377,9 +377,16 @@ section('Santa Sleigh: the reindeer wear the fire, and there is no exhaust');
         reach = Math.max(reach, far);
       });
     });
-    check(shapes.length > 80 && bad === 0, name + ': a well-formed shape list (' + shapes.length + ' shapes, ' + bad + ' bad)');
+    check(shapes.length > 150 && bad === 0, name + ': a well-formed shape list (' + shapes.length + ' shapes, ' + bad + ' bad)');
     check(reach > R * 2 && reach < R * 3.5, name + ': the art stays within 3.5 ship radii (' + (reach / R).toFixed(2) + ')');
-    check(glows === 2, name + ': the sleigh and Rudolph\'s nose glow (' + glows + ')');
+    check(glows === 5, name + ': the sleigh, the three near reindeer and Rudolph\'s nose glow (' + glows + ')');
+    var shaded = shapes.filter(function (sh) { return sh.grad; });
+    var badGrads = shaded.filter(function (sh) {
+      var g = sh.grad;
+      return !sh.fill || !(g.stops.length >= 2) || g.stops.indexOf(sh.fill) === -1 ||
+        !isFinite(g.x0 + g.y0 + g.x1 + g.y1) || (g.x0 === g.x1 && g.y0 === g.y1);
+    }).length;
+    check(shaded.length >= 15 && badGrads === 0, name + ': shaded like a rocket\'s hull (' + shaded.length + ' gradients, ' + badGrads + ' bad)');
     // every fire dresses the team differently (no fire at all = Classic Fire)
     var sig = JSON.stringify(shapes);
     if (fire) {

@@ -117,7 +117,15 @@ enum GearArt {
         let t = CGAffineTransform(translationX: sleighCentre.x, y: sleighCentre.y).concatenating(transform(fitting: rect))
         for shape in shapes {
             let path = Path(Renderer.sleighPath(shape)).applying(t)
-            if let fill = shape.fill { ctx.fill(path, with: .color(color(fill))) }
+            if let fill = shape.fill {
+                if let grad = shape.grad {
+                    ctx.fill(path, with: .linearGradient(Gradient(colors: grad.stops.map(color)),
+                                                         startPoint: CGPoint(x: grad.x0, y: grad.y0).applying(t),
+                                                         endPoint: CGPoint(x: grad.x1, y: grad.y1).applying(t)))
+                } else {
+                    ctx.fill(path, with: .color(color(fill)))
+                }
+            }
             if let stroke = shape.stroke {
                 ctx.stroke(path, with: .color(color(stroke)),
                            style: StrokeStyle(lineWidth: max(0.35, shape.w) * t.a, lineCap: .round, lineJoin: .round))

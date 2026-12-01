@@ -113,7 +113,8 @@ winged boots for the speed fires, and so on; the table is in
 `SleighArt.shapes(R:flame:)` in NitroEngine, a line-for-line twin of the
 web's `santaSleighShapes`; `SleighArtTests` runs the real `game.js` and
 compares the two lists for every fire, so change the path strings in both
-places or in neither. `Renderer+Xmas.swift` plays the list in the game and
+places or in neither. Shapes with `grad` are gradient fills (the art is shaded
+like the fancy rockets) and a few glow. `Renderer+Xmas.swift` plays the list in the game and
 `GearArt` plays it on the Tailor card, the home rocket and the flyby. Lead
 developers can find the snowflake any day of the year, 3 s into every
 Medium run, aimed at their ship.

@@ -1926,9 +1926,12 @@
       dots + '</svg>';
   }
 
-  // A santaSleighShapes list as SVG markup (one <path> per shape).
-  function sleighShapesSvg(shapes) {
+  // A santaSleighShapes list as SVG markup (one <path> per shape, and a
+  // <linearGradient> for each shaded one; `gradId` keeps their ids apart
+  // when several pictures share a page).
+  function sleighShapesSvg(shapes, gradId) {
     var out = '';
+    var defs = '';
     var f = function (v) { return (Math.round(v * 100) / 100).toString(); };
     for (var i = 0; i < shapes.length; i++) {
       var sh = shapes[i];
@@ -1952,20 +1955,32 @@
           d += o[0] + f(o[1]) + ' ' + f(o[2]);
         }
       }
-      out += '<path d="' + d + '" fill="' + (sh.fill || 'none') + '"' +
+      var paint = sh.fill || 'none';
+      if (sh.fill && sh.grad) {
+        var id = (gradId || 'sleigh') + '-' + i;
+        defs += '<linearGradient id="' + id + '" gradientUnits="userSpaceOnUse" x1="' + f(sh.grad.x0) + '" y1="' + f(sh.grad.y0) +
+          '" x2="' + f(sh.grad.x1) + '" y2="' + f(sh.grad.y1) + '">';
+        for (var k = 0; k < sh.grad.stops.length; k++) {
+          defs += '<stop offset="' + f(k / (sh.grad.stops.length - 1)) + '" stop-color="' + sh.grad.stops[k] + '"/>';
+        }
+        defs += '</linearGradient>';
+        paint = 'url(#' + id + ')';
+      }
+      out += '<path d="' + d + '" fill="' + paint + '"' +
         (sh.stroke ? ' stroke="' + sh.stroke + '" stroke-width="' + f(sh.w) +
           '" stroke-linecap="round" stroke-linejoin="round"' : '') + '/>';
     }
-    return out;
+    return (defs ? '<defs>' + defs + '</defs>' : '') + out;
   }
 
   // The Santa Sleigh skin's card art: the very shapes the game draws
   // (game.js santaSleighShapes) in the 40×64 card space, with the reindeer
   // wearing `flame` (the pilot's equipped fire).
   var SLEIGH_CARD_R = 6.6;
+  var sleighSvgCount = 0;       // every picture gets its own gradient ids
   function santaSleighSvg(flame) {
     return '<svg viewBox="0 0 40 64"><g transform="translate(19.4 33.6)">' +
-      sleighShapesSvg(window.NeonNebula.santaSleighShapes(SLEIGH_CARD_R, flame || null)) +
+      sleighShapesSvg(window.NeonNebula.santaSleighShapes(SLEIGH_CARD_R, flame || null), 'sleigh' + (++sleighSvgCount)) +
       '</g></svg>';
   }
 

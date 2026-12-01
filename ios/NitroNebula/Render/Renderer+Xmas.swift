@@ -207,10 +207,18 @@ extension Renderer {
         for shape in sleighShapes(R, flame: flame) {
             let path = Renderer.sleighPath(shape)
             if let fill = shape.fill {
-                if let glow = shape.glow { ctx.canvasShadow(blur: CGFloat(shape.blur), color: glow) }
-                ctx.setFill(fill)
-                ctx.fill(path)
-                if shape.glow != nil { ctx.clearShadow() }
+                if let grad = shape.grad, grad.stops.count >= 2 {
+                    // shaded like a rocket's hull (and glowing, when it glows)
+                    let last = Double(grad.stops.count - 1)
+                    ctx.fillLinearGradient(path: path, from: CGPoint(x: grad.x0, y: grad.y0), to: CGPoint(x: grad.x1, y: grad.y1),
+                                           stops: grad.stops.enumerated().map { (Double($0.offset) / last, Colors.rgba($0.element)) },
+                                           shadow: shape.glow.map { (blur: CGFloat(shape.blur), color: Colors.rgba($0)) })
+                } else {
+                    if let glow = shape.glow { ctx.canvasShadow(blur: CGFloat(shape.blur), color: glow) }
+                    ctx.setFill(fill)
+                    ctx.fill(path)
+                    if shape.glow != nil { ctx.clearShadow() }
+                }
             }
             if let stroke = shape.stroke {
                 ctx.setStroke(stroke)
