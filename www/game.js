@@ -320,9 +320,12 @@
   // A piece that drops out of the sky: it hops (vy), drifts back (vx, a
   // little more for each kind), tumbles (spin) and falls (gravity).
   var SLEIGH_FALL = { vx: -1.2, vxStep: -0.3, vy: -3.2, gravity: 0.22, spin: 0.09 };
-  // "HO!" pops up at Santa when his sleigh hits an asteroid: where (in ship
-  // radii from the ship's centre), its color and size.
-  var SLEIGH_HO = [-2.1, -3, '#fde68a', 1.3];         // Santa against his sleigh
+  // A reindeer that comes back (enough treats repaired the hull, or the
+  // ship thawed): it runs up from below the screen — starting `startX`
+  // beside its place and `startY` under the bottom edge, `speed` pixels a
+  // frame, leaning `lean` — then eats treats at its place for `eat` frames
+  // (one treat every `bite`) and is back on the reins.
+  var SLEIGH_RETURN = { speed: 9, startX: -200, startY: 40, lean: -0.9, eat: 54, bite: 18 };
   var REINDEER_SCALE = 0.55;    // reindeer art units -> ship radii
   // The team, back to front: [x, y, lean] along the flight line (in ship
   // radii, before SLEIGH_SIZE and the tilt). The last one is Rudolph, who
@@ -762,6 +765,8 @@
       // solid and is crumbling (instead of onDeath) — the crumble sound.
       onFreeze: (callbacks && callbacks.onFreeze) || function () {},
       onShatter: (callbacks && callbacks.onShatter) || function () {},
+      // Santa Sleigh: Santa says "Ho!" (his sleigh just lost a reindeer).
+      onSleighHo: (callbacks && callbacks.onSleighHo) || function () {},
       // Secret quests: fired once when the last level is won (start of the
       // 'complete' banner) — ui.js pays the coins and unlocks the skins.
       // (quest) with quest 'cookie' | 'xmas'.
@@ -945,20 +950,13 @@
       });
     }
 
-    // The Santa Sleigh's pilot says "HO!" when an asteroid hits it (one
-    // random: the text id). Other ships say nothing and take no random.
-    function sleighSaysHo(p) {
-      var skin = p.id === 'player1' ? config.skin : config.skin2;
-      if (!skin || skin.shape !== 'sleigh') return;
-      addFloatingText(p.x + p.radius * SLEIGH_HO[0], p.y + p.radius * SLEIGH_HO[1], 'HO!', SLEIGH_HO[2], SLEIGH_HO[3]);
-    }
-
     // Piece `kind` of p's sleigh lets go and drops out of the sky. No randoms.
-    function dropFromSleigh(p, kind) {
+    // (from its place in the team, or from (x, y) when it was on its way back)
+    function dropFromSleigh(p, kind, x, y) {
       var slot = sleighSlot(kind);
       state.fallers.push({
-        x: p.x + slot[0] * p.radius,
-        y: p.y + slot[1] * p.radius,
+        x: x === undefined ? p.x + slot[0] * p.radius : x,
+        y: y === undefined ? p.y + slot[1] * p.radius : y,
         vx: SLEIGH_FALL.vx + SLEIGH_FALL.vxStep * (kind % SLEIGH_REINDEER),
         vy: SLEIGH_FALL.vy,
         rotation: 0,
@@ -969,10 +967,26 @@
       });
     }
 
+    // Reindeer `kind` comes back to p's sleigh: it starts below the screen.
+    function callReindeerBack(p, kind) {
+      var slot = sleighSlot(kind);
+      state.returners.push({
+        x: p.x + slot[0] * p.radius + SLEIGH_RETURN.startX,
+        y: canvas.height + SLEIGH_RETURN.startY,
+        kind: kind,
+        eating: -1,   // -1 while it runs, then the frames of eating left
+        radius: p.radius,
+        pilot: p.id
+      });
+    }
+
     // Once a frame: every Santa Sleigh's team follows its lives — the
-    // reindeer it has lost drop out of the sky (they come back when the
-    // hull is repaired or the ship thaws) — and when the hull is destroyed
-    // the sleigh falls too. Then everything dropped keeps falling.
+    // reindeer it has lost drop out of the sky, and Santa says "Ho!"; when
+    // treats repair the hull (or the ship thaws) they run back up from the
+    // bottom of the screen, eat some treats and get back on the reins — and
+    // when the hull is destroyed the sleigh falls too. Then everything
+    // dropped keeps falling and everything returning keeps running. No
+    // randoms anywhere here.
     function syncSleighTeams() {
       var ships = [state.player, state.player2];
       for (var n = 0; n < ships.length; n++) {
@@ -981,7 +995,21 @@
         var skin = p.id === 'player1' ? config.skin : config.skin2;
         if (!skin || skin.shape !== 'sleigh') continue;
         var left = sleighTeamLeft(state.health, p.frozen);
-        for (var k = SLEIGH_REINDEER - p.team; k < SLEIGH_REINDEER - left; k++) dropFromSleigh(p, k);
+        var k, r;
+        for (k = SLEIGH_REINDEER - p.team; k < SLEIGH_REINDEER - left; k++) {
+          // (one still on its way back falls from where it is)
+          for (r = state.returners.length - 1; r >= 0; r--) {
+            if (state.returners[r].pilot === p.id && state.returners[r].kind === k) break;
+          }
+          if (r >= 0) {
+            dropFromSleigh(p, k, state.returners[r].x, state.returners[r].y);
+            state.returners.splice(r, 1);
+          } else {
+            dropFromSleigh(p, k);
+          }
+        }
+        if (left < p.team) handlers.onSleighHo(); // Santa says "Ho!" as a reindeer goes
+        for (k = SLEIGH_REINDEER - p.team - 1; k >= SLEIGH_REINDEER - left; k--) callReindeerBack(p, k);
         p.team = left;
         if (state.shipsDestroyed && !state.shattered && !p.sleighFell) {
           p.sleighFell = true;
@@ -996,6 +1024,39 @@
         f.rotation += f.spin;
         if (f.y > canvas.height + 150) state.fallers.splice(i, 1);
       }
+      for (var j = state.returners.length - 1; j >= 0; j--) {
+        var back = state.returners[j];
+        var ship = back.pilot === 'player1' ? state.player : state.player2;
+        if (!ship) { state.returners.splice(j, 1); continue; }
+        var place = sleighSlot(back.kind);
+        var tx = ship.x + place[0] * ship.radius, ty = ship.y + place[1] * ship.radius;
+        if (back.eating >= 0) {
+          // at its place, eating: it rides along with the sleigh
+          back.x = tx;
+          back.y = ty;
+          back.eating--;
+          if (back.eating <= 0) state.returners.splice(j, 1); // back on the reins
+          continue;
+        }
+        var bx = tx - back.x, by = ty - back.y;
+        var gap = Math.sqrt(bx * bx + by * by);
+        if (gap <= SLEIGH_RETURN.speed) {
+          back.x = tx;
+          back.y = ty;
+          back.eating = SLEIGH_RETURN.eat;
+        } else {
+          back.x += bx / gap * SLEIGH_RETURN.speed;
+          back.y += by / gap * SLEIGH_RETURN.speed;
+        }
+      }
+    }
+
+    // How many of p's reindeer are on the reins right now: its lives, less
+    // the ones still running back.
+    function sleighTeamOnReins(p) {
+      var n = sleighTeamLeft(state.health, p.frozen);
+      for (var i = 0; i < state.returners.length; i++) if (state.returners[i].pilot === p.id) n--;
+      return Math.max(0, n);
     }
 
     function createShockwaveRing(x, y, color, count) {
@@ -1436,7 +1497,8 @@
         snowflake: null,         // the drifting snowflake while it is on screen
         shattered: false,        // the run ended with a ship frozen solid (startShatterSequence)
         shards: [],              // its ice chunks, see createIceShard()
-        fallers: []              // Santa Sleigh: reindeer (and sleigh) dropping out of the sky
+        fallers: [],             // Santa Sleigh: reindeer (and sleigh) dropping out of the sky
+        returners: []            // ... and reindeer running back to it (callReindeerBack)
       };
 
       mousePos = { x: w / 2, y: h / 2 };
@@ -2069,7 +2131,6 @@
               state.activeEffects.shield = Math.max(0, state.activeEffects.shield - 100);
               shake = 6;
               addFloatingText(p.x, p.y, 'SHIELD ABSORBED', '#a855f7', 0.95);
-              sleighSaysHo(p);
               createShockwaveRing(p.x, p.y, '#a855f7', 15);
               for (var t = 0; t < 10; t++) state.particles.push(createParticle(p.x, p.y, '#a855f7'));
               asteroidDestroyed = true;
@@ -2098,7 +2159,6 @@
               } else {
                 state.hitCount++;
                 handlers.onHit();
-                sleighSaysHo(p);
               }
               break;
             }
@@ -2172,7 +2232,6 @@
       }
       shake = 14;
       addFloatingText(p.x, p.y, 'FROZEN ' + p.frozen + '/' + FREEZE_STAGES, SNOW_COLOR, 1.25);
-      sleighSaysHo(p);
       handlers.onFreeze(p.frozen);
     }
 
@@ -3842,6 +3901,35 @@
       });
     }
 
+    // Reindeer running back to the sleigh, and eating their treats there:
+    // little pink donuts in front of the nose, one fewer every bite.
+    function drawSleighReturners() {
+      if (!state.returners || !state.returners.length) return;
+      state.returners.forEach(function (r) {
+        var R = r.radius;
+        ctx.save();
+        ctx.translate(r.x, r.y);
+        if (r.eating < 0) ctx.rotate(SLEIGH_RETURN.lean + 0.14 * Math.sin(state.frame * 0.6));
+        else ctx.rotate(0.1 * Math.sin(state.frame * 0.7)); // munching nods
+        drawSantaSleigh(R, r.pilot === 'player1' ? config.flame : config.flame2, false, 0, r.kind);
+        if (r.eating > 0) {
+          var treats = Math.ceil(r.eating / SLEIGH_RETURN.bite);
+          for (var t = 0; t < treats; t++) {
+            var cx = R * (1.25 + t * 0.42), cy = R * -0.42;
+            ctx.beginPath();
+            ctx.arc(cx, cy, R * 0.17, 0, Math.PI * 2);
+            ctx.fillStyle = '#f9a8d4';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(cx, cy, R * 0.06, 0, Math.PI * 2);
+            ctx.fillStyle = '#831843';
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      });
+    }
+
     function drawIceShards() {
       if (!state.shards || !state.shards.length) return;
       state.shards.forEach(function (sh) {
@@ -4053,7 +4141,7 @@
 
         if (isSleigh) {
           // The Santa Sleigh skin: reindeer and a sleigh instead of the rocket
-          drawSantaSleigh(R, ownFlame, sleighWinks(state.frame), sleighTeamLeft(state.health, p.frozen));
+          drawSantaSleigh(R, ownFlame, sleighWinks(state.frame), sleighTeamOnReins(p));
         } else {
           // --- Swept tail fins (tinted per player) ---
           ctx.beginPath();
@@ -4438,6 +4526,7 @@
       drawShips();
       drawIceShards(); // a ship that froze solid in the Christmas level
       drawSleighFallers();
+      drawSleighReturners();
       drawFloatingTexts();
       drawEffectsHud();
       drawTutorial();
@@ -4808,6 +4897,10 @@
         // Santa Sleigh: what has dropped out of the sky
         out.fallers = state.fallers.map(function (f) {
           return { x: r1(f.x), y: r1(f.y), kind: f.kind };
+        });
+        // ... and the reindeer running back to it
+        out.returners = state.returners.map(function (r) {
+          return { x: r1(r.x), y: r1(r.y), kind: r.kind, eating: r.eating };
         });
         return out;
       }

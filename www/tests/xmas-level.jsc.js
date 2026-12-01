@@ -66,9 +66,12 @@ section('fail path: catch the snowflake on Easy, dodge the presents, let the clo
     onQuestEvent: function (kind, level, quest) { events.push(kind + ':' + level + ':' + quest); },
     onQuestComplete: function (quest) { events.push('complete:' + quest); }
   });
-  game.start({ initialDifficulty: 0.3, holiday: 'xmas', snowflakeSpawnFrame: 120, snowflakeAimAtShip: true });
+  // (flown in the Santa Sleigh: the reindeer a snowflake cost it runs back when the ship thaws)
+  game.start({ initialDifficulty: 0.3, holiday: 'xmas', snowflakeSpawnFrame: 120, snowflakeAimAtShip: true,
+    skin: { id: 'santa', name: 'Santa Sleigh', price: 0, secret: true, quest: 'xmas', shape: 'sleigh', accent: '#ef4444' } });
   releaseKeys();
 
+  var ranBack = 0, ate = 0, startedBelow = false, backKinds = {}, fellInLevel = {};
   var sawFlake = false, flakeStartX = null, flakeEndX = null;
   var startFrame = -1, playFrame = -1, failedFrame = -1, clearedFrame = -1;
   var snowSeen = 0, otherSeen = 0, maxCollected = 0, sawCookie = false;
@@ -77,6 +80,11 @@ section('fail path: catch the snowflake on Easy, dodge the presents, let the clo
   var maxFrozen = 0, frozenAtFail = -1, snowAtFail = -1, frozenMismatch = 0;
   for (var f = 0; f < 120 + 400 + 120 + LEVEL_FRAMES + 120 + 600; f++) {
     var d = game.getDebugPositions();
+    d.fallers.forEach(function (fl) { fellInLevel[fl.kind] = true; });
+    d.returners.forEach(function (r) {
+      backKinds[r.kind] = true;
+      if (r.eating < 0) { ranBack++; if (r.y > canvas.height) startedBelow = true; } else ate++;
+    });
     var p = d.p1;
     var target = d.quest ? safeSpot(d, p, p.x, 330, true) : preLevelTarget(d, p);
     steer(target.x - p.x, target.y - p.y);
@@ -145,6 +153,10 @@ section('fail path: catch the snowflake on Easy, dodge the presents, let the clo
   var end = game.getDebugPositions();
   check(end.quest === null && end.snowflake === null, 'back in the normal run, and the snowflake does not return');
   check(end.p1.frozen === 0 && end.shattered === false && end.shards.length === 0, 'no ice after the level');
+  check(maxFrozen > 0 && Object.keys(fellInLevel).join(',') === Object.keys(backKinds).join(',') && ranBack > 5 && startedBelow &&
+      ate === Object.keys(backKinds).length * 54 && end.returners.length === 0,
+    'every reindeer the ice cost runs back from under the screen when the ship thaws, eats its treats and rejoins (' +
+    Object.keys(backKinds).join(',') + ': ' + ranBack + ' frames running, ' + ate + ' eating)');
   print('fail path: collected ' + maxCollected + '/' + LEVEL_GOAL + ', frozen ' + maxFrozen + '/' + FREEZE_STAGES + ', health ' + __events.health + ', hits ' + __events.hits);
   game.stop();
 })();
@@ -215,12 +227,12 @@ section('frozen solid: five snowflake hits and the ship crumbles');
 (function () {
   __rng.seed(SHATTER_SEED);
   var events = [];
+  var hoCalls = 0;
   var game = newGame({
-    onQuestEvent: function (kind, level, quest) { events.push(kind + ':' + level + ':' + quest); }
+    onQuestEvent: function (kind, level, quest) { events.push(kind + ':' + level + ':' + quest); },
+    onSleighHo: function () { hoCalls++; }
   });
-  // (flown in the Santa Sleigh, whose pilot says "HO!" at every hit)
-  var hoDraws = 0, hoAt = null;
-  __ctx.fillText = function (text, x, y) { if (text === 'HO!') { hoDraws++; if (!hoAt) hoAt = [x, y]; } return __ctx; };
+  // (flown in the Santa Sleigh, who says "Ho!" for every reindeer he loses)
   game.start({ initialDifficulty: 0.62, holiday: 'xmas', snowflakeSpawnFrame: 120, snowflakeAimAtShip: true,
     skin: { id: 'santa', name: 'Santa Sleigh', price: 0, secret: true, quest: 'xmas', shape: 'sleigh', accent: '#ef4444' } });
   releaseKeys();
@@ -285,9 +297,8 @@ section('frozen solid: five snowflake hits and the ship crumbles');
   check(fell === ICE_SHARDS, 'the chunks crumble away (' + fell + ' moved)');
   check(lastShardCount < ICE_SHARDS, 'chunks melt or fall off screen (' + lastShardCount + ' left at game over)');
   check(events.join(',') === 'start:1:xmas', 'the level neither failed nor was won: ' + events.join(','));
-  delete __ctx.fillText;
+  check(hoCalls === 5, 'Santa says "Ho!" out loud for each of the five reindeer he loses (' + hoCalls + ')');
   check(fellOrder.join(',') === '0,1,2,3,4', 'a reindeer drops out of the sky at every hit, Rudolph last, and the frozen sleigh crumbles instead of falling (' + fellOrder.join(',') + ')');
-  check(hoDraws > 0 && hoAt && hoAt[0] !== undefined, 'Santa says "HO!" when a snowflake hits the sleigh (' + hoDraws + ' draws)');
   print('shatter path: frozen on frames ' + freezeFrames.join(', ') + ', game over on frame ' + gameOverFrame + ', score ' + __events.gameOver);
   game.stop();
 })();

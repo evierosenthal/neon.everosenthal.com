@@ -104,12 +104,18 @@ public enum SleighArt {
     public static let fallVy = -3.2
     public static let fallGravity = 0.22
     public static let fallSpin = 0.09
-    /// "HO!" pops up at Santa when his sleigh hits an asteroid: where (in
-    /// ship radii from the ship's centre), its color and size.
-    public static let hoX = -2.1
-    public static let hoY = -3.0
-    public static let hoColor: CSSColor = "#fde68a"
-    public static let hoScale = 1.3
+    /// A reindeer that comes back (enough treats repaired the hull, or the
+    /// ship thawed): it runs up from below the screen — starting
+    /// `returnStartX` beside its place and `returnStartY` under the bottom
+    /// edge, `returnSpeed` pixels a frame, leaning `returnLean` — then eats
+    /// treats at its place for `returnEat` frames (one every `returnBite`)
+    /// and is back on the reins (game.js SLEIGH_RETURN).
+    public static let returnSpeed = 9.0
+    public static let returnStartX = -200.0
+    public static let returnStartY = 40.0
+    public static let returnLean = -0.9
+    public static let returnEat = 54
+    public static let returnBite = 18
     /// Reindeer art units -> ship radii.
     public static let reindeerScale = 0.55
     /// The team, back to front: (x, y, lean) along the flight line (in ship

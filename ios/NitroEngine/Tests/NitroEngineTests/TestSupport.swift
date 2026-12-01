@@ -42,6 +42,9 @@ final class RecordingDelegate: GameEngineDelegate {
     /// Christmas level: the stage of every part-freeze, and the shatters.
     var freezes: [Int] = []
     var shatters = 0
+    /// Santa Sleigh: how often Santa said "Ho!".
+    var hos = 0
+    func engineSleighDidSayHo(_ engine: GameEngine) { hos += 1 }
 
     func engine(_ engine: GameEngine, gameOverWithScore score: Int) { gameOverScore = score }
     func engine(_ engine: GameEngine, didFreezeShipToStage stage: Int) { freezes.append(stage) }

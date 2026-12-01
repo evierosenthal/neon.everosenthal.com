@@ -747,6 +747,13 @@
   var ICE_SHATTER_LEVEL = 0.95;
   iceShatterSound.volume = ICE_SHATTER_LEVEL;
 
+  // Santa Sleigh: Santa's "Ho!" each time his sleigh loses a reindeer (a
+  // computer voice, see README).
+  var santaHoSound = new Audio('sounds/santa-ho.m4a');
+  santaHoSound.preload = 'auto';
+  var SANTA_HO_LEVEL = 1.0;
+  santaHoSound.volume = SANTA_HO_LEVEL;
+
   // Settings sliders scale every sound from its mixed level down to silence.
   function applyAudioSettings() {
     var music = (parseInt(el.musicSlider.value, 10) || 0) / 100;
@@ -763,6 +770,8 @@
     iceShatterSound.volume = ICE_SHATTER_LEVEL * sfx;
     newHighSound.muted = deathSound.muted = hitSound.muted = sfx === 0;
     iceCrackSound.muted = iceShatterSound.muted = sfx === 0;
+    santaHoSound.volume = SANTA_HO_LEVEL * sfx;
+    santaHoSound.muted = sfx === 0;
   }
 
   function playHitSound() {
@@ -793,6 +802,14 @@
     } catch (err) { /* audio unavailable */ }
   }
 
+  // Santa Sleigh: Santa says "Ho!" (game.js onSleighHo)
+  function playSantaHo() {
+    try {
+      santaHoSound.currentTime = 0;
+      santaHoSound.play().catch(function () { /* autoplay blocked */ });
+    } catch (err) { /* audio unavailable */ }
+  }
+
   // Christmas level: the ship froze solid and crumbles (game.js onShatter)
   function playShatterSound() {
     try {
@@ -811,6 +828,7 @@
     onHit: playHitSound, // whoosh on hull damage that isn't fatal
     onFreeze: playFreezeSound, // Christmas level: a snowflake froze part of the ship
     onShatter: playShatterSound, // Christmas level: frozen solid, the ship crumbles
+    onSleighHo: playSantaHo, // Santa Sleigh: "Ho!" when a reindeer falls
     onQuestComplete: handleQuestComplete, // cookie quest / Christmas level finished: coins + skins
     onQuestEvent: handleQuestEvent // quest start / level won / failed notices
   });

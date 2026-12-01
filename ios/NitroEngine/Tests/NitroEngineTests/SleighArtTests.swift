@@ -171,8 +171,10 @@ final class SleighArtTests: XCTestCase {
         XCTAssertEqual((0...5).map { SleighArt.teamLeft(health: 100, frozen: $0) }, [5, 4, 3, 2, 1, 0])
         let source = try String(contentsOf: OracleParityTests.gameJSURL(), encoding: .utf8)
         XCTAssertTrue(source.contains("var SLEIGH_FALL = { vx: -1.2, vxStep: -0.3, vy: -3.2, gravity: 0.22, spin: 0.09 };"))
+        XCTAssertTrue(source.contains("var SLEIGH_RETURN = { speed: 9, startX: -200, startY: 40, lean: -0.9, eat: 54, bite: 18 };"))
+        XCTAssertEqual([SleighArt.returnSpeed, SleighArt.returnStartX, SleighArt.returnStartY, SleighArt.returnLean], [9, -200, 40, -0.9])
+        XCTAssertEqual([SleighArt.returnEat, SleighArt.returnBite], [54, 18])
         XCTAssertEqual([SleighArt.fallVx, SleighArt.fallVxStep, SleighArt.fallVy, SleighArt.fallGravity, SleighArt.fallSpin], [-1.2, -0.3, -3.2, 0.22, 0.09])
-        XCTAssertTrue(source.contains("var SLEIGH_HO = [-2.1, -3, '#fde68a', 1.3];"))
     }
 
     func testIceBarConstantsMatchTheWeb() throws {

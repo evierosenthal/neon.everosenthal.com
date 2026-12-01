@@ -9,25 +9,25 @@ extension GameEngine {
     // `e.state!.player2` did not), so the storage is now plain.
 
     /// The equipped fire of the pilot flying `player` (game.js:1026, 1676).
-    /// game.js sleighSaysHo: the Santa Sleigh's pilot says "HO!" when an
-    /// asteroid hits it (one random: the text id). Other ships say nothing
-    /// and take no random.
-    func sleighSaysHo(_ p: Player) {
-        let skin = p.id == .player1 ? config.skin : config.skin2
-        guard skin?.shape == .sleigh else { return }
-        addFloatingText(x: p.x + p.radius * SleighArt.hoX, y: p.y + p.radius * SleighArt.hoY,
-                        text: "HO!", color: SleighArt.hoColor, scale: SleighArt.hoScale)
-    }
-
     /// dropFromSleigh: piece `kind` of p's sleigh lets go. No randoms.
-    func dropFromSleigh(_ p: Player, _ kind: Int) {
+    /// (from its place in the team, or from `at` when it was on its way back)
+    func dropFromSleigh(_ p: Player, _ kind: Int, at: (x: Double, y: Double)? = nil) {
         let slot = SleighArt.slot(kind)
         let count = SleighArt.reindeerCount
         s.fallers.append(SleighFaller(
-            x: p.x + slot.x * p.radius, y: p.y + slot.y * p.radius,
+            x: at?.x ?? (p.x + slot.x * p.radius), y: at?.y ?? (p.y + slot.y * p.radius),
             vx: SleighArt.fallVx + SleighArt.fallVxStep * Double(kind % count), vy: SleighArt.fallVy,
             rotation: 0, spin: SleighArt.fallSpin * (kind >= count ? 0.5 : (kind % 2 != 0 ? 1 : -1)),
             kind: kind, radius: p.radius, pilot: p.id))
+    }
+
+    /// callReindeerBack: reindeer `kind` comes back to p's sleigh, starting
+    /// below the screen.
+    func callReindeerBack(_ p: Player, _ kind: Int) {
+        let slot = SleighArt.slot(kind)
+        s.returners.append(SleighReturner(
+            x: p.x + slot.x * p.radius + SleighArt.returnStartX, y: worldSize.height + SleighArt.returnStartY,
+            kind: kind, eating: -1, radius: p.radius, pilot: p.id))
     }
 
     /// syncSleighTeams, once a frame: every Santa Sleigh's team follows its
@@ -42,7 +42,20 @@ extension GameEngine {
             guard skin?.shape == .sleigh else { continue }
             let left = SleighArt.teamLeft(health: s.health, frozen: p.frozen)
             if count - p.team < count - left {
-                for k in (count - p.team)..<(count - left) { dropFromSleigh(p, k) }
+                for k in (count - p.team)..<(count - left) {
+                    // (one still on its way back falls from where it is)
+                    if let r = s.returners.lastIndex(where: { $0.pilot == p.id && $0.kind == k }) {
+                        dropFromSleigh(p, k, at: (s.returners[r].x, s.returners[r].y))
+                        s.returners.remove(at: r)
+                    } else {
+                        dropFromSleigh(p, k)
+                    }
+                }
+                delegate?.engineSleighDidSayHo(self) // Santa says "Ho!" as a reindeer goes
+            }
+            if left > p.team {
+                // treats repaired the hull (or the ship thawed): they run back
+                for k in stride(from: count - p.team - 1, through: count - left, by: -1) { callReindeerBack(p, k) }
             }
             p.team = left
             if s.shipsDestroyed && !s.shattered && !p.sleighFell {
@@ -59,6 +72,36 @@ extension GameEngine {
             s.fallers[i].rotation += s.fallers[i].spin
             if s.fallers[i].y > worldSize.height + 150 { s.fallers.remove(at: i) }
             i -= 1
+        }
+        var j = s.returners.count - 1
+        while j >= 0 {
+            defer { j -= 1 }
+            var back = s.returners[j]
+            guard let ship = back.pilot == .player1 ? s.player : s.player2 else {
+                s.returners.remove(at: j)
+                continue
+            }
+            let place = SleighArt.slot(back.kind)
+            let tx = ship.x + place.x * ship.radius, ty = ship.y + place.y * ship.radius
+            if back.eating >= 0 {
+                // at its place, eating: it rides along with the sleigh
+                back.x = tx
+                back.y = ty
+                back.eating -= 1
+                if back.eating <= 0 { s.returners.remove(at: j) } else { s.returners[j] = back } // back on the reins
+                continue
+            }
+            let bx = tx - back.x, by = ty - back.y
+            let gap = (bx * bx + by * by).squareRoot()
+            if gap <= SleighArt.returnSpeed {
+                back.x = tx
+                back.y = ty
+                back.eating = SleighArt.returnEat
+            } else {
+                back.x += bx / gap * SleighArt.returnSpeed
+                back.y += by / gap * SleighArt.returnSpeed
+            }
+            s.returners[j] = back
         }
     }
 

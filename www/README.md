@@ -286,15 +286,19 @@ picture is as large as the rockets beside it; the flyby keeps the team in a row.
 
 In a run the sleigh also acts a little:
 
-- **"HO!"** pops up at Santa whenever an asteroid (or a snowflake) hits the sleigh (`sleighSaysHo`,
-  one extra random for the text id — mirrored on iOS).
+- **"Ho!"**: Santa says it out loud every time the sleigh loses a reindeer (`onSleighHo` →
+  `sounds/santa-ho.m4a`). The clip is the macOS `say` voice "Ralph" speaking "Ho!", slowed 15 %
+  to deepen it — **Apple's system voices are licensed for personal, non-commercial use, so
+  replace it before the game is published anywhere.**
 - **A wink**: once the run is 30 s old Santa winks, with a twinkle beside his hat, for 40 frames
   in every 480 (`sleighWinks`, drawing only).
 - **One reindeer per life** (`SLEIGH_REINDEER` = 5, like the Christmas level's `FREEZE_STAGES`):
   the team follows the hull — a fifth of it per reindeer — and the ice — one frozen part per
   reindeer (`sleighTeamLeft`). Each one lost drops out of the sky (`state.fallers`,
-  `syncSleighTeams`), the rear ones first and Rudolph last; they come back if the hull is
-  repaired or the ship thaws. When the hull is destroyed the sleigh falls with Santa in it.
+  `syncSleighTeams`), the rear ones first and Rudolph last. When enough treats have repaired
+  the hull (each treat mends 5 %, a reindeer is 20 %) — or the ship thaws — the reindeer runs
+  back up from under the screen, eats three treats at its place and is back on the reins
+  (`state.returners`, `SLEIGH_RETURN`). When the hull is destroyed the sleigh falls with Santa in it.
   This is a picture of the lives, not a rule change: the sleigh survives exactly as many hits
   as any other ship. The fire's powers and its thruster
 sparks work as on any ship; only the exhaust drawing is replaced. A freezing sleigh's ice lies

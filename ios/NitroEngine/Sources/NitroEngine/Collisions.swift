@@ -222,7 +222,6 @@ extension GameEngine {
                         s.activeEffects.shield = max(0, s.activeEffects.shield - 100)
                         shake = 6
                         addFloatingText(x: p.x, y: p.y, text: "SHIELD ABSORBED", color: "#a855f7", scale: 0.95)
-                        sleighSaysHo(p)
                         createShockwaveRing(x: p.x, y: p.y, color: "#a855f7", count: 15)
                         for _ in 0..<10 { s.particles.append(createParticle(x: p.x, y: p.y, color: "#a855f7")) }
                         asteroidDestroyed = true
@@ -251,7 +250,6 @@ extension GameEngine {
                         } else {
                             s.hitCount += 1
                             delegate?.engineDidTakeHit(self)
-                            sleighSaysHo(p)
                         }
                         break
                     }

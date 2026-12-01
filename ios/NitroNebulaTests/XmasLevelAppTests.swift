@@ -133,6 +133,20 @@ nonisolated final class XmasLevelAppTests: XCTestCase {
         XCTAssertFalse(app.audio.death.isPlaying, "no crash boom when the ship freezes solid")
     }
 
+    /// Santa's "Ho!" is bundled, follows the effects slider, and the
+    /// engine's callback plays it.
+    @MainActor func testSantaHoIsBundledAndWired() {
+        let (app, _, _) = AppStateFixtures.makeApp(suite: suite)
+        XCTAssertTrue(app.audio.santaHo.isLoaded, "santa-ho.m4a is bundled")
+        app.audio.applySettings(musicPercent: 50, sfxPercent: 0)
+        XCTAssertTrue(app.audio.santaHo.muted)
+        app.audio.applySettings(musicPercent: 50, sfxPercent: 40)
+        XCTAssertFalse(app.audio.santaHo.muted)
+        XCTAssertEqual(app.audio.santaHo.scale, 0.4)
+        app.engineSleighDidSayHo(app.engine)
+        XCTAssertTrue(app.audio.santaHo.isPlaying, "Santa says it out loud")
+    }
+
     @MainActor func testTheSnowflakeOnlyComesInChristmasWeek() {
         let (app, _, _) = AppStateFixtures.makeApp(suite: suite)
         XCTAssertNil(app.activeHoliday(now: date(2026, 11, 29)))

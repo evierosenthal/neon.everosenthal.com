@@ -36,6 +36,9 @@ public protocol GameEngineDelegate: AnyObject {
     /// to pieces — the crumble sound. Fired instead of engineDidStartDeath;
     /// game over follows GameConstants.shatterFrames later.
     func engineDidShatter(_ engine: GameEngine)
+    /// Santa Sleigh (game.js onSleighHo): the sleigh lost a reindeer and
+    /// Santa says "Ho!" — his voice.
+    func engineSleighDidSayHo(_ engine: GameEngine)
 }
 
 public extension GameEngineDelegate {
@@ -44,4 +47,5 @@ public extension GameEngineDelegate {
     func engine(_ engine: GameEngine, questEvent: QuestEvent, level: Int, kind: QuestKind) {}
     func engine(_ engine: GameEngine, didFreezeShipToStage stage: Int) {}
     func engineDidShatter(_ engine: GameEngine) {}
+    func engineSleighDidSayHo(_ engine: GameEngine) {}
 }

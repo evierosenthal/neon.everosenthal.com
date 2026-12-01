@@ -306,6 +306,32 @@ extension Renderer {
         }
     }
 
+    /// Reindeer running back to the sleigh, and eating their treats there:
+    /// little pink donuts in front of the nose, one fewer every bite.
+    func drawSleighReturners(_ f: RenderFrame, _ ctx: CGContext) {
+        for r in f.state.returners {
+            let R = CGFloat(r.radius)
+            let frame = Double(f.state.frame)
+            ctx.saveGState()
+            ctx.translateBy(x: CGFloat(r.x), y: CGFloat(r.y))
+            if r.eating < 0 {
+                ctx.rotate(by: CGFloat(SleighArt.returnLean + 0.14 * sin(frame * 0.6)))
+            } else {
+                ctx.rotate(by: CGFloat(0.1 * sin(frame * 0.7))) // munching nods
+            }
+            drawSantaSleigh(R, flame: r.pilot == .player1 ? f.config.flame : f.config.flame2, solo: r.kind, ctx)
+            if r.eating > 0 {
+                let treats = (r.eating + SleighArt.returnBite - 1) / SleighArt.returnBite
+                for t in 0..<treats {
+                    let cx = R * (1.25 + CGFloat(t) * 0.42), cy = R * -0.42
+                    ctx.fillCircle(cx, cy, R * 0.17, color: "#f9a8d4" as CSSColor)
+                    ctx.fillCircle(cx, cy, R * 0.06, color: "#831843" as CSSColor)
+                }
+            }
+            ctx.restoreGState()
+        }
+    }
+
     func drawIceShards(_ f: RenderFrame, _ ctx: CGContext) {
         for sh in f.state.shards {
             let size = CGFloat(sh.size)

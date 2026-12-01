@@ -68,7 +68,7 @@ extension Renderer {
                         sleigh: sleigh,
                         sleighFlame: sleigh ? (p.id == .player1 ? f.config.flame : f.config.flame2) : nil,
                         wink: sleigh && SleighArt.winks(frame: f.state.frame),
-                        team: SleighArt.teamLeft(health: f.state.health, frozen: p.frozen))
+                        team: f.state.sleighTeamOnReins(p))
     }
 
     private func fillPart(_ path: CGPath, with fill: ShipFill, shadow: (blur: CGFloat, color: RGBA)?, _ ctx: CGContext) {

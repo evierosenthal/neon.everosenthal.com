@@ -49,6 +49,13 @@ public struct GameState: Hashable, Codable, Sendable {
     public var shards: [IceShard] = []
     /// Santa Sleigh: reindeer (and sleigh) dropping out of the sky.
     public var fallers: [SleighFaller] = []
+    /// ... and reindeer running back to it.
+    public var returners: [SleighReturner] = []
+    /// How many of a pilot's reindeer are on the reins right now: its lives,
+    /// less the ones still running back (game.js sleighTeamOnReins).
+    public func sleighTeamOnReins(_ p: Player) -> Int {
+        max(0, SleighArt.teamLeft(health: health, frozen: p.frozen) - returners.filter { $0.pilot == p.id }.count)
+    }
     /// The active quest, see startQuest() in Quest.swift.
     public var quest: QuestState? = nil
 

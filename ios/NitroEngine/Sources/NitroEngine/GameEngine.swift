@@ -252,6 +252,14 @@ public final class GameEngine {
             public var kind: Int
         }
         public var fallers: [FallerInfo] = []
+        /// ... and the reindeer running back to it (`out.returners`).
+        public struct ReturnerInfo: Equatable, Sendable {
+            public var x: Double
+            public var y: Double
+            public var kind: Int
+            public var eating: Int
+        }
+        public var returners: [ReturnerInfo] = []
 
         public static func == (l: DebugPositions, r: DebugPositions) -> Bool {
             func eq(_ a: (x: Double, y: Double, vx: Double, vy: Double)?, _ b: (x: Double, y: Double, vx: Double, vy: Double)?) -> Bool {
@@ -269,7 +277,7 @@ public final class GameEngine {
                 && l.boss == r.boss && l.suns == r.suns && l.asteroids == r.asteroids
                 && l.weapon == r.weapon && l.powerUps == r.powerUps
                 && l.frozen1 == r.frozen1 && l.frozen2 == r.frozen2
-                && l.shattered == r.shattered && l.shards == r.shards && l.fallers == r.fallers
+                && l.shattered == r.shattered && l.shards == r.shards && l.fallers == r.fallers && l.returners == r.returners
         }
     }
 
@@ -304,6 +312,7 @@ public final class GameEngine {
         out.shattered = s.shattered
         out.shards = s.shards.map { DebugPositions.ShardInfo(x: r1($0.x), y: r1($0.y), delay: $0.delay, sides: $0.sides) }
         out.fallers = s.fallers.map { DebugPositions.FallerInfo(x: r1($0.x), y: r1($0.y), kind: $0.kind) }
+        out.returners = s.returners.map { DebugPositions.ReturnerInfo(x: r1($0.x), y: r1($0.y), kind: $0.kind, eating: $0.eating) }
         return out
     }
 

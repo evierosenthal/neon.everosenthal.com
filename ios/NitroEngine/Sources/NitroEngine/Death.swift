@@ -64,7 +64,6 @@ extension GameEngine {
         }
         shake = 14
         addFloatingText(x: p.x, y: p.y, text: "FROZEN \(p.frozen)/\(stages)", color: GameConstants.snowColor, scale: 1.25)
-        sleighSaysHo(p)
         delegate?.engine(self, didFreezeShipToStage: p.frozen)
     }
 

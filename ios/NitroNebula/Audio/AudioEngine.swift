@@ -13,6 +13,7 @@ final class AudioEngine {
     static let hitLevel: Float = 0.7
     static let iceCrackLevel: Float = 0.85
     static let iceShatterLevel: Float = 0.95
+    static let santaHoLevel: Float = 1.0
     static let deathTail: TimeInterval = 3
     static let hitTail: TimeInterval = 2
 
@@ -30,6 +31,9 @@ final class AudioEngine {
     /// playShatterSound). Synthesised by tools/compose-ice-sounds.py.
     let iceCrack = SoundEffect(resource: "ice-crack", ext: "m4a", level: AudioEngine.iceCrackLevel)
     let iceShatter = SoundEffect(resource: "ice-shatter", ext: "m4a", level: AudioEngine.iceShatterLevel)
+    /// Santa Sleigh: Santa's "Ho!" each time his sleigh loses a reindeer
+    /// (ui.js playSantaHo; a computer voice, see the README).
+    let santaHo = SoundEffect(resource: "santa-ho", ext: "m4a", level: AudioEngine.santaHoLevel)
 
     /// Headphones were unplugged (or another output vanished): the app
     /// pauses the mission so the pilot isn't caught out by sudden silence.
@@ -68,8 +72,9 @@ final class AudioEngine {
                        ("cookie-quest-music.m4a", questMusic.isLoaded),
                        ("new-high-score.mp3", fanfare.isLoaded), ("crash-death.mp3", death.isLoaded),
                        ("asteroid-hit.mp3", hit.isLoaded),
-                       ("ice-crack.m4a", iceCrack.isLoaded), ("ice-shatter.m4a", iceShatter.isLoaded)].filter { !$0.1 }.map(\.0)
-        NSLog("AudioEngine: %d/8 sound files loaded%@", 8 - missing.count,
+                       ("ice-crack.m4a", iceCrack.isLoaded), ("ice-shatter.m4a", iceShatter.isLoaded),
+                       ("santa-ho.m4a", santaHo.isLoaded)].filter { !$0.1 }.map(\.0)
+        NSLog("AudioEngine: %d/9 sound files loaded%@", 9 - missing.count,
               missing.isEmpty ? "" : " — missing: " + missing.joined(separator: ", "))
         #endif
     }
@@ -88,7 +93,7 @@ final class AudioEngine {
         bgMusic.setVolume(scale: music, muted: music == 0)
         homeMusic.setVolume(scale: music, muted: music == 0)
         questMusic.setVolume(scale: music, muted: music == 0)
-        for effect in [fanfare, death, hit, iceCrack, iceShatter] { effect.setVolume(scale: sfx, muted: sfx == 0) }
+        for effect in [fanfare, death, hit, iceCrack, iceShatter, santaHo] { effect.setVolume(scale: sfx, muted: sfx == 0) }
     }
 
     // MARK: Music (ui.js:643-661)
@@ -131,6 +136,8 @@ final class AudioEngine {
 
     func playHit() { hit.play() }
     func playDeath() { death.play() }
+    /// Santa says "Ho!": restarts for every reindeer lost.
+    func playSantaHo() { santaHo.play() }
     /// Part of the ship froze: the crunch restarts on every hit.
     func playIceCrack() { iceCrack.play() }
     /// Frozen solid: the crumble takes over from any crack still ringing.

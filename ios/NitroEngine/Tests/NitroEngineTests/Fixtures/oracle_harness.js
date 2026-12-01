@@ -121,6 +121,6 @@ function __snapshot(game) {
     weapon: pos.weapon, powerUps: pos.powerUps,
     // Christmas level: freezing (p1/p2 carry `frozen`) and the ice chunks
     freezes: __events.freezes, shatters: __events.shatters,
-    shattered: pos.shattered, shards: pos.shards, fallers: pos.fallers,
+    shattered: pos.shattered, shards: pos.shards, fallers: pos.fallers, returners: pos.returners,
     questComplete: __events.questComplete, questEvents: __events.questEvents });
 }

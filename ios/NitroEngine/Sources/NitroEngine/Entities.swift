@@ -51,6 +51,17 @@ public struct SleighFaller: Hashable, Codable, Sendable {
     public var pilot: PilotID
 }
 
+/// A reindeer running back to the Santa Sleigh (callReindeerBack):
+/// `eating` is -1 while it runs, then the frames of eating left.
+public struct SleighReturner: Hashable, Codable, Sendable {
+    public var x: Double
+    public var y: Double
+    public var kind: Int
+    public var eating: Int
+    public var radius: Double
+    public var pilot: PilotID
+}
+
 /// One chunk of a ship that froze solid (createIceShard): it waits `delay`
 /// frames, then hops, drops and tumbles for `life` frames.
 public struct IceShard: Hashable, Codable, Sendable {

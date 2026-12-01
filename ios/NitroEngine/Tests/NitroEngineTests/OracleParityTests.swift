@@ -114,6 +114,8 @@ final class OracleParityTests: XCTestCase {
         var shards: [Shard]
         struct Faller: Decodable { var x, y: Double; var kind: Int }
         var fallers: [Faller]
+        struct Returner: Decodable { var x, y: Double; var kind, eating: Int }
+        var returners: [Returner]
     }
 
     /// Press/release the keys for a steering vector. Solo/CPU: arrows; local
@@ -311,6 +313,15 @@ final class OracleParityTests: XCTestCase {
             for (i, (a, b)) in zip(o.shards, m.shards).enumerated()
             where abs(a.x - b.x) > 0.1 || abs(a.y - b.y) > 0.1 || a.delay != b.delay || a.sides != b.sides {
                 fail("ice chunk \(i) js (\(a.x), \(a.y), delay \(a.delay), \(a.sides) sides) swift (\(b.x), \(b.y), delay \(b.delay), \(b.sides) sides)")
+                break
+            }
+        }
+        if o.returners.count != m.returners.count {
+            fail("returning reindeer count js \(o.returners.count) swift \(m.returners.count)")
+        } else {
+            for (i, (a, b)) in zip(o.returners, m.returners).enumerated()
+            where abs(a.x - b.x) > 0.1 || abs(a.y - b.y) > 0.1 || a.kind != b.kind || a.eating != b.eating {
+                fail("returning reindeer \(i) js (\(a.x), \(a.y), kind \(a.kind), eating \(a.eating)) swift (\(b.x), \(b.y), kind \(b.kind), eating \(b.eating))")
                 break
             }
         }
@@ -651,12 +662,14 @@ final class OracleParityTests: XCTestCase {
         var framesSinceEnd = 0
         var sawSnow = false
         var maxFrozen = 0, frozenAfterTheLevel = -1
+        var mostReturning = 0
         try run(Scenario(name: "xmas level fail", frames: 4200, seed: 8,
                          input: OracleParityTests.cookieQuestFailSteering,
                          stopWhen: { positions, delegate in
                              delegateRef.delegate = delegate
                              if positions.asteroids.contains(where: { $0.style == .snow }) { sawSnow = true }
                              maxFrozen = max(maxFrozen, positions.frozen1)
+                             mostReturning = max(mostReturning, positions.returners.count)
                              if delegate.questEvents.contains("failed:1:xmas") {
                                  if frozenAfterTheLevel < 0 { frozenAfterTheLevel = positions.frozen1 }
                                  if positions.quest == nil { framesSinceEnd += 1 }
@@ -666,6 +679,7 @@ final class OracleParityTests: XCTestCase {
             c.initialDifficulty = 0.3
             c.controlModePreference = .keyboard
             c.holiday = .xmas
+            c.skin = GearCatalog.skin(id: "santa") // its lost reindeer run back when the ship thaws
             c.snowflakeSpawnFrame = 120
             c.snowflakeAimAtShip = true
         })
@@ -677,6 +691,8 @@ final class OracleParityTests: XCTestCase {
         XCTAssertTrue((1..<GameConstants.freezeStages).contains(maxFrozen), "part of the ship froze, not all of it (\(maxFrozen))")
         XCTAssertEqual(delegate.freezes, Array(1...max(1, maxFrozen)))
         XCTAssertEqual(frozenAfterTheLevel, 0, "the ice melts when the clock runs out")
+        XCTAssertEqual(mostReturning, maxFrozen, "each reindeer the ice cost runs back when the ship thaws")
+        XCTAssertEqual(delegate.hos, maxFrozen, "and Santa said Ho! as each one fell")
         XCTAssertEqual(delegate.shatters, 0)
         XCTAssertEqual(delegate.hits, 0, "a snowflake hit is not a hull hit")
     }
@@ -745,11 +761,12 @@ final class OracleParityTests: XCTestCase {
             c.holiday = .xmas
             c.snowflakeSpawnFrame = 120
             c.snowflakeAimAtShip = true
-            c.skin = GearCatalog.skin(id: "santa") // each freeze also takes the "HO!" text's random
+            c.skin = GearCatalog.skin(id: "santa") // a reindeer falls at every freeze
         })
         let delegate = try XCTUnwrap(delegateRef.delegate)
         XCTAssertEqual(delegate.questEvents, ["start:1:xmas"])
         XCTAssertEqual(delegate.freezes, [1, 2, 3, 4])
+        XCTAssertEqual(delegate.hos, 5, "Santa says Ho! for every reindeer he loses")
         XCTAssertEqual(delegate.shatters, 1)
         XCTAssertEqual(delegate.deaths, 0, "the crumble replaces the explosion")
         XCTAssertEqual(delegate.hits, 0)
