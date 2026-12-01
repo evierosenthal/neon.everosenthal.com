@@ -378,8 +378,19 @@ section('Santa Sleigh: the reindeer wear the fire, and there is no exhaust');
       });
     });
     check(shapes.length > 150 && bad === 0, name + ': a well-formed shape list (' + shapes.length + ' shapes, ' + bad + ' bad)');
-    check(reach > R * 2 && reach < R * 3.5, name + ': the art stays within 3.5 ship radii (' + (reach / R).toFixed(2) + ')');
-    check(glows === 5, name + ': the sleigh, the three near reindeer and Rudolph\'s nose glow (' + glows + ')');
+    check(reach > R * 2 && reach < R * 4.2, name + ': the art stays within 4.2 ship radii (' + (reach / R).toFixed(2) + ')');
+    // the Tailor card's close-up: Santa, the sleigh and Rudolph, dressed the same, inside the 40 x 64 card
+    var close = NeonNebula.santaSleighShapes(10, fire, true);
+    var out = 0;
+    close.forEach(function (sh) {
+      sh.d.forEach(function (o) {
+        if (o[0] === 'Z') return;
+        var r = (o[0] === 'C' || o[0] === 'E' ? o[3] : 0) + sh.w / 2;
+        if (Math.abs(o[1]) + r > 20 || Math.abs(o[2]) + r > 32) out++;
+      });
+    });
+    check(close.length > 60 && close.length < shapes.length && out === 0, name + ': the card close-up fits the card (' + close.length + ' shapes, ' + out + ' outside)');
+    check(glows === 6, name + ': the sleigh, Santa, the three near reindeer and Rudolph\'s nose glow (' + glows + ')');
     var shaded = shapes.filter(function (sh) { return sh.grad; });
     var badGrads = shaded.filter(function (sh) {
       var g = sh.grad;

@@ -39,10 +39,10 @@ enum GearArt {
     // MARK: skinSvg (ui.js:1712-1732)
 
     /// `flame` only matters to the Santa Sleigh, whose reindeer wear the
-    /// pilot's fire.
-    static func drawSkin(_ skin: Skin, flame: Flame? = nil, in ctx: inout GraphicsContext, rect: CGRect) {
+    /// pilot's fire (and `wide`, which asks for its whole team in a row).
+    static func drawSkin(_ skin: Skin, flame: Flame? = nil, wide: Bool = false, in ctx: inout GraphicsContext, rect: CGRect) {
         if skin.shape == .sleigh {
-            drawSantaSleigh(flame: flame, in: &ctx, rect: rect)
+            drawSantaSleigh(flame: flame, wide: wide, in: &ctx, rect: rect)
             return
         }
         let t = transform(fitting: rect)
@@ -99,22 +99,28 @@ enum GearArt {
 
     /// Where the sleigh sits in the 40x64 card: its ship centre, and the
     /// ship radius in card units (ui.js SLEIGH_CARD_R).
-    static let sleighCentre = CGPoint(x: 19.4, y: 33.6)
-    static let sleighCardR = 6.6
+    /// The card shows a close-up (Santa in the sleigh, Rudolph above) so it
+    /// is as large as the rockets beside it; `wide` (the flyby) keeps the
+    /// whole team in a row (ui.js SLEIGH_WIDE_R).
+    static let sleighCentre = CGPoint(x: 20, y: 32)
+    static let sleighCardR = 10.0
+    static let sleighWideCentre = CGPoint(x: 19.4, y: 33.6)
+    static let sleighWideR = 5.2
     private static var sleighCardShapes: [String: [SleighShape]] = [:]
 
     /// The Santa Sleigh skin's card art: the game's own picture (SleighArt)
     /// in the 40x64 card space, its reindeer dressed for `flame`.
-    static func drawSantaSleigh(flame: Flame?, in ctx: inout GraphicsContext, rect: CGRect) {
-        let key = flame?.id ?? ""
+    static func drawSantaSleigh(flame: Flame?, wide: Bool = false, in ctx: inout GraphicsContext, rect: CGRect) {
+        let key = "\(flame?.id ?? ""):\(wide)"
         let shapes: [SleighShape]
         if let hit = sleighCardShapes[key] {
             shapes = hit
         } else {
-            shapes = SleighArt.shapes(R: sleighCardR, flame: flame)
+            shapes = SleighArt.shapes(R: wide ? sleighWideR : sleighCardR, flame: flame, card: !wide)
             sleighCardShapes[key] = shapes
         }
-        let t = CGAffineTransform(translationX: sleighCentre.x, y: sleighCentre.y).concatenating(transform(fitting: rect))
+        let centre = wide ? sleighWideCentre : sleighCentre
+        let t = CGAffineTransform(translationX: centre.x, y: centre.y).concatenating(transform(fitting: rect))
         for shape in shapes {
             let path = Path(Renderer.sleighPath(shape)).applying(t)
             if let fill = shape.fill {

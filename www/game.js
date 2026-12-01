@@ -280,14 +280,15 @@
   // two lists), so the path strings below must stay identical there.
   var SLEIGH_OP_ARGS = { M: 2, L: 2, Q: 4, Z: 0, C: 3, E: 5 };
   var SLEIGH_TILT = 0;          // the team flies level (negative = climbing to the right)
-  var SLEIGH_SIZE = 1.15;       // the whole picture, against the measures below
+  var SLEIGH_SIZE = 1.45;       // the whole picture, against the measures below
   var SLEIGH_LEAN = 0.35;       // how much of a rocket's steering lean the sleigh takes (drawShips)
   var SLEIGH_SCALE = 0.78;      // sleigh art units -> ship radii
   // The ice on a freezing sleigh lies along the team (drawShipIce): turned
   // so it creeps from the back of the sleigh to Rudolph, [half width, front
   // end, back end, sideways shift] in ship radii.
   var SLEIGH_ICE_TURN = Math.PI / 2 + SLEIGH_TILT;
-  var SLEIGH_ICE = [1, -3, 2.8, -0.25];
+  var SLEIGH_ICE = [1.55, -3.8, 3.5, -0.6];
+  var SANTA_ZOOM = 1.5;         // Santa against his sleigh
   var REINDEER_SCALE = 0.55;    // reindeer art units -> ship radii
   // The team, back to front: [x, y, lean] along the flight line (in ship
   // radii, before SLEIGH_SIZE and the tilt). The last one is Rudolph, who
@@ -322,7 +323,10 @@
     return '#dc2626';
   }
 
-  function santaSleighShapes(R, flame) {
+  // `card` asks for the close-up the Tailor card and the home screen show
+  // instead of the whole team: Santa in his sleigh with Rudolph leaping
+  // above, laid out for a portrait card 4 R wide and 6.4 R tall.
+  function santaSleighShapes(R, flame, card) {
     var shapes = [];
     var st = { k: R, a: 0, x: 0, y: 0 };
     var stack = [];
@@ -527,10 +531,8 @@
       }
     }
 
-    push(0, 0, SLEIGH_TILT, SLEIGH_SIZE);
-
-    // --- The sleigh, with Santa and the sack ---
-    push(-1.45, 0.05, 0, SLEIGH_SCALE);
+    // --- The sleigh, with Santa and the sack (its own frame) ---
+    function sleighAndSanta() {
     both('#3b82f6', '#1d4ed8', 0.03, 'M -0.9 -1.1 L -0.7 -1.2 L -0.62 -0.98 L -0.82 -0.9 Z'); // presents
     stroke('#fde047', 0.04, 'M -0.8 -1.15 L -0.72 -0.94');
     both('#fbbf24', '#b45309', 0.03, 'M -0.62 -1.22 L -0.4 -1.18 L -0.44 -0.94 L -0.66 -0.98 Z');
@@ -540,27 +542,57 @@
     stroke('#14532d', 0.04, 'M -0.97 -0.3 Q -1.14 -0.8 -0.84 -1 Q -0.6 -1.1 -0.4 -0.96 Q -0.18 -0.74 -0.28 -0.3 Z');
     stroke('#14532d', 0.03, 'M -0.72 -0.84 Q -0.78 -0.6 -0.7 -0.36 M -0.52 -0.84 Q -0.44 -0.62 -0.47 -0.38'); // its folds
     stroke('#fbbf24', 0.05, 'M -0.88 -0.93 Q -0.62 -0.86 -0.4 -0.92');            // its tie
-    shade(['#f87171', '#dc2626', '#991b1b'], 0, -0.76, 0, -0.1, 'E 0.08 -0.4 0.3 0.36 0'); // coat
-    stroke('#f8fafc', 0.07, 'M 0.3 -0.62 L 0.35 -0.14');
-    stroke('#1c1917', 0.08, 'M -0.2 -0.24 L 0.36 -0.24');                         // belt and buckle
-    both('#fbbf24', '#b45309', 0.02, 'M 0.18 -0.31 L 0.31 -0.31 L 0.31 -0.17 L 0.18 -0.17 Z');
-    fill('#f5c9a6', 'C 0.14 -0.86 0.19');                                         // face
-    fill('#f8fafc', 'M -0.03 -0.84 Q -0.06 -0.5 0.2 -0.48 Q 0.42 -0.54 0.35 -0.84 Q 0.26 -0.74 0.16 -0.76 Q 0.06 -0.74 -0.03 -0.84 Z'); // beard
-    stroke('#cbd5e1', 0.025, 'M 0.04 -0.66 Q 0.16 -0.56 0.3 -0.64');
-    fill('#f4a6a0', 'C 0.27 -0.82 0.045');                                        // cheek
-    fill('#f9a8a8', 'C 0.34 -0.85 0.05');                                         // nose
-    fill('#1c1009', 'C 0.23 -0.91 0.035');                                        // eye
-    stroke('#f8fafc', 0.035, 'M 0.17 -0.97 L 0.28 -0.98');                        // eyebrow
+    zoom(0.1, -0.15, SANTA_ZOOM);                                                 // Santa, larger than life
+    fill('#f8fafc', 'E -0.04 -0.8 0.09 0.15 0');                                  // hair at the back
+    shade(['#f87171', '#dc2626', '#991b1b'], 0, -0.76, 0, -0.1,
+      'M -0.24 -0.08 Q -0.3 -0.6 0 -0.72 Q 0.34 -0.76 0.4 -0.42 L 0.4 -0.08 Z', '#ef4444', 8); // coat
+    stroke('#991b1b', 0.025, 'M -0.1 -0.56 Q -0.16 -0.36 -0.14 -0.14');           // its fold
+    stroke('#cbd5e1', 0.12, 'M 0.3 -0.66 Q 0.36 -0.4 0.35 -0.12');                // fur down the front
+    stroke('#ffffff', 0.085, 'M 0.3 -0.66 Q 0.36 -0.4 0.35 -0.12');
+    fill('#1c1917', 'C 0.15 -0.5 0.03');                                          // buttons
+    fill('#1c1917', 'C 0.17 -0.38 0.03');
+    stroke('#1c1917', 0.09, 'M -0.22 -0.24 L 0.38 -0.24');                        // belt and buckle
+    both('#fbbf24', '#b45309', 0.02, 'M 0.17 -0.32 L 0.32 -0.32 L 0.32 -0.16 L 0.17 -0.16 Z');
+    fill('#1c1917', 'M 0.21 -0.28 L 0.28 -0.28 L 0.28 -0.2 L 0.21 -0.2 Z');
+    fill('#e8b08c', 'C -0.03 -0.86 0.05');                                        // ear
+    shade(['#fbd9bd', '#f5c9a6', '#e8b08c'], 0.14, -1.05, 0.14, -0.67, 'C 0.14 -0.86 0.19'); // face
+    fill('#cbd5e1', 'M -0.07 -0.86 Q -0.15 -0.58 -0.01 -0.47 Q 0.04 -0.37 0.14 -0.41 Q 0.22 -0.33 0.31 -0.43 Q 0.45 -0.48 0.42 -0.64 Q 0.45 -0.76 0.37 -0.86 Q 0.26 -0.74 0.16 -0.76 Q 0.06 -0.74 -0.07 -0.86 Z'); // beard
+    fill('#ffffff', 'M -0.05 -0.86 Q -0.12 -0.6 0 -0.5 Q 0.04 -0.4 0.14 -0.44 Q 0.22 -0.36 0.3 -0.46 Q 0.42 -0.5 0.4 -0.64 Q 0.42 -0.76 0.36 -0.84 Q 0.26 -0.74 0.16 -0.76 Q 0.06 -0.74 -0.05 -0.86 Z');
+    stroke('#cbd5e1', 0.022, 'M 0.02 -0.62 Q 0.08 -0.54 0.14 -0.6 M 0.18 -0.56 Q 0.24 -0.48 0.3 -0.56 M 0.06 -0.52 Q 0.12 -0.46 0.16 -0.5'); // its curls
+    fill('#9f1239', 'E 0.25 -0.735 0.04 0.025 0');                                // mouth
+    both('#ffffff', '#cbd5e1', 0.012, 'M 0.24 -0.8 Q 0.34 -0.84 0.4 -0.74 Q 0.3 -0.72 0.24 -0.76 Q 0.16 -0.7 0.06 -0.74 Q 0.12 -0.84 0.24 -0.8 Z'); // moustache
+    fill('#f4a6a0', 'C 0.11 -0.83 0.045');                                        // cheek
+    fill('#f08c84', 'C 0.27 -0.84 0.055');                                        // nose
+    fill('#fde4df', 'C 0.255 -0.86 0.018');
+    fill('#1c1009', 'C 0.16 -0.92 0.03');                                         // eyes
+    fill('#1c1009', 'C 0.3 -0.925 0.027');
+    fill('#ffffff', 'C 0.17 -0.93 0.01');
+    fill('#ffffff', 'C 0.31 -0.935 0.009');
+    stroke('#fbbf24', 0.014, 'C 0.16 -0.915 0.055');                              // glasses
+    stroke('#fbbf24', 0.014, 'C 0.3 -0.92 0.05');
+    stroke('#fbbf24', 0.014, 'M 0.215 -0.92 L 0.25 -0.92');
+    stroke('#f8fafc', 0.035, 'M 0.1 -0.99 Q 0.16 -1.03 0.21 -0.99 M 0.26 -0.995 Q 0.31 -1.03 0.35 -0.985'); // eyebrows
     shade(['#f87171', '#dc2626', '#991b1b'], 0, -1.3, 0, -0.96,
       'M 0.35 -0.98 Q 0.3 -1.3 0.02 -1.28 Q -0.22 -1.26 -0.36 -1.06 Q -0.14 -1.14 -0.07 -0.96 Z'); // hat
-    stroke('#f8fafc', 0.1, 'M -0.07 -0.97 Q 0.14 -1.07 0.35 -0.98');
-    fill('#f8fafc', 'C -0.38 -1.04 0.09');
-    stroke('#dc2626', 0.15, 'M 0.1 -0.42 L 0.46 -0.32');                          // arm on the reins
-    stroke('#f8fafc', 0.16, 'M 0.42 -0.33 L 0.44 -0.325');
-    fill('#166534', 'C 0.52 -0.3 0.09');
-    stroke('#b91c1c', 0.17, 'M 0.24 -0.5 L 0.64 -0.86');                          // waving arm
-    stroke('#f8fafc', 0.19, 'M 0.63 -0.85 L 0.66 -0.88');
-    fill('#166534', 'C 0.74 -0.96 0.12');
+    stroke('#991b1b', 0.02, 'M 0.16 -1.22 Q -0.06 -1.21 -0.2 -1.12');             // its fold
+    stroke('#cbd5e1', 0.135, 'M -0.07 -0.97 Q 0.14 -1.07 0.35 -0.98');            // fur brim
+    stroke('#ffffff', 0.1, 'M -0.07 -0.97 Q 0.14 -1.07 0.35 -0.98');
+    fill('#cbd5e1', 'C -0.38 -1.04 0.1');                                         // pompom
+    fill('#ffffff', 'C -0.385 -1.05 0.082');
+    stroke('#991b1b', 0.18, 'M 0.1 -0.42 L 0.46 -0.32');                          // arm on the reins
+    stroke('#dc2626', 0.14, 'M 0.1 -0.42 L 0.46 -0.32');
+    stroke('#ffffff', 0.17, 'M 0.42 -0.33 L 0.44 -0.325');
+    fill('#14532d', 'C 0.52 -0.3 0.1');                                           // its mitten
+    fill('#16a34a', 'C 0.515 -0.31 0.08');
+    fill('#16a34a', 'C 0.5 -0.4 0.04');
+    stroke('#7f1d1d', 0.2, 'M 0.24 -0.5 L 0.64 -0.86');                           // waving arm
+    stroke('#dc2626', 0.16, 'M 0.24 -0.5 L 0.64 -0.86');
+    stroke('#f87171', 0.04, 'M 0.25 -0.56 L 0.58 -0.86');
+    stroke('#ffffff', 0.2, 'M 0.63 -0.85 L 0.66 -0.88');
+    fill('#14532d', 'C 0.74 -0.96 0.13');                                         // its mitten
+    fill('#16a34a', 'C 0.735 -0.97 0.108');
+    fill('#16a34a', 'C 0.63 -1.01 0.05');
+    unzoom();
     stroke('#b45309', 0.13, SLEIGH_RUNNER);                                       // runner: a gold tube
     stroke('#fbbf24', 0.08, SLEIGH_RUNNER);
     stroke('#fef3c7', 0.025, SLEIGH_RUNNER);
@@ -582,11 +614,30 @@
     stroke('#fde68a', 0.045, 'M -0.17 0 L 0.17 0 M -0.085 -0.147 L 0.085 0.147 M -0.085 0.147 L 0.085 -0.147');
     fill('#fffbeb', 'C 0 0 0.035');
     pop();
+    }
+
+    if (card) {
+      // Reins from Santa's mitten up to Rudolph's harness, then the two
+      stroke('#92400e', 0.07, 'M 0.97 1.28 Q 1.75 0.3 0.64 -1.1');
+      stroke('#fbbf24', 0.04, 'M 0.97 1.28 Q 1.75 0.3 0.64 -1.1');
+      push(-0.05, 1.8, 0, 1.4);
+      sleighAndSanta();
+      pop();
+      push(0.3, -1.35, -0.08, 1.05);
+      reindeer(false, true);
+      reindeerGear();
+      pop();
+      return shapes;
+    }
+
+    push(0, 0, SLEIGH_TILT, SLEIGH_SIZE);
+    push(-1.45, 0.05, 0, SLEIGH_SCALE);
+    sleighAndSanta();
     pop();
 
     // --- Reins: Santa's mitten -> each harness -> Rudolph ---
-    stroke('#92400e', 0.07, 'M -1.04 -0.19 Q -0.4 -0.3 0.25 -0.06 L 1.12 -0.12 L 2 -0.24');
-    stroke('#fbbf24', 0.04, 'M -1.04 -0.19 Q -0.4 -0.3 0.25 -0.06 L 1.12 -0.12 L 2 -0.24');
+    stroke('#92400e', 0.07, 'M -0.88 -0.24 Q -0.4 -0.3 0.25 -0.06 L 1.12 -0.12 L 2 -0.24');
+    stroke('#fbbf24', 0.04, 'M -0.88 -0.24 Q -0.4 -0.3 0.25 -0.06 L 1.12 -0.12 L 2 -0.24');
 
     // --- The team: the far-side partners first, then the near side ---
     for (i = 0; i < SLEIGH_TEAM.length - 1; i++) {

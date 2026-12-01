@@ -183,7 +183,7 @@ final class BackdropScene {
             // (the rocket art points up and is turned to face its way; the
             // sleigh already flies to the right — styles.css .flyby-level)
             if skin.shape != .sleigh { local.rotate(by: .degrees(90)) }
-            GearArt.drawSkin(skin, flame: flame, in: &local, rect: CGRect(x: -23, y: -37, width: 46, height: 74))
+            GearArt.drawSkin(skin, flame: flame, wide: true, in: &local, rect: CGRect(x: -23, y: -37, width: 46, height: 74))
         }
     }
 

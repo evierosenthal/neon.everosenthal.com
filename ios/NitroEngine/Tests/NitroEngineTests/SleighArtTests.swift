@@ -20,9 +20,9 @@ final class SleighArtTests: XCTestCase {
         }
     }
 
-    private func webShapes(_ context: JSContext, R: Double, flame: Flame?) throws -> [[String: Any]] {
+    private func webShapes(_ context: JSContext, R: Double, flame: Flame?, card: Bool) throws -> [[String: Any]] {
         let oracle = OracleParityTests()
-        let json = context.evaluateScript("JSON.stringify(NeonNebula.santaSleighShapes(\(R), \(oracle.js(flame))))").toString() ?? ""
+        let json = context.evaluateScript("JSON.stringify(NeonNebula.santaSleighShapes(\(R), \(oracle.js(flame)), \(card)))").toString() ?? ""
         let parsed = try JSONSerialization.jsonObject(with: Data(json.utf8))
         return try XCTUnwrap(parsed as? [[String: Any]])
     }
@@ -33,10 +33,11 @@ final class SleighArtTests: XCTestCase {
         let context = try OracleParityTests().loadOracle()
         let fires: [Flame?] = [nil] + GearCatalog.flames.map { Optional($0) }
         for flame in fires {
-            for R in [15.0, 6.6] {
-                let name = "\(flame?.id ?? "no fire") R=\(R)"
-                let web = try webShapes(context, R: R, flame: flame)
-                let mine = SleighArt.shapes(R: R, flame: flame)
+            // the game's team, the flyby's, and the card's close-up
+            for (R, card) in [(15.0, false), (5.2, false), (10.0, true)] {
+                let name = "\(flame?.id ?? "no fire") R=\(R)\(card ? " card" : "")"
+                let web = try webShapes(context, R: R, flame: flame, card: card)
+                let mine = SleighArt.shapes(R: R, flame: flame, card: card)
                 XCTAssertEqual(mine.count, web.count, "\(name): shape count")
                 guard mine.count == web.count else { continue }
                 for (i, (a, b)) in zip(mine, web).enumerated() {
@@ -81,7 +82,7 @@ final class SleighArtTests: XCTestCase {
         let plain = SleighArt.shapes(R: 15, flame: nil)
         XCTAssertEqual(plain, SleighArt.shapes(R: 15, flame: GearCatalog.flame(id: "classic")),
                        "no fire is dressed like Classic Fire")
-        XCTAssertEqual(plain.filter { $0.glow != nil }.count, 5, "the sleigh, the three near reindeer and Rudolph's nose glow")
+        XCTAssertEqual(plain.filter { $0.glow != nil }.count, 6, "the sleigh, Santa, the three near reindeer and Rudolph's nose glow")
         XCTAssertGreaterThanOrEqual(plain.filter { $0.grad != nil }.count, 15, "shaded like a rocket's hull")
 
         var looks: [[SleighShape]] = []
@@ -135,18 +136,20 @@ final class SleighArtTests: XCTestCase {
         let context = try OracleParityTests().loadOracle()
         // SLEIGH_ICE lives inside game.js's closure; read it from the source.
         let source = try String(contentsOf: OracleParityTests.gameJSURL(), encoding: .utf8)
-        XCTAssertTrue(source.contains("var SLEIGH_ICE = [1, -3, 2.8, -0.25];"))
+        XCTAssertTrue(source.contains("var SLEIGH_ICE = [1.55, -3.8, 3.5, -0.6];"))
         XCTAssertTrue(source.contains("var SLEIGH_ICE_TURN = Math.PI / 2 + SLEIGH_TILT;"))
         XCTAssertTrue(source.contains("var SLEIGH_TILT = 0;"))
-        XCTAssertTrue(source.contains("var SLEIGH_SIZE = 1.15;"))
+        XCTAssertTrue(source.contains("var SLEIGH_SIZE = 1.45;"))
+        XCTAssertTrue(source.contains("var SANTA_ZOOM = 1.5;"))
+        XCTAssertEqual(SleighArt.santaZoom, 1.5)
         XCTAssertTrue(source.contains("var SLEIGH_LEAN = 0.35;"))
         XCTAssertEqual(SleighArt.tilt, 0)
-        XCTAssertEqual(SleighArt.size, 1.15)
+        XCTAssertEqual(SleighArt.size, 1.45)
         XCTAssertEqual(SleighArt.lean, 0.35)
-        XCTAssertEqual(SleighArt.iceHalfWidth, 1)
-        XCTAssertEqual(SleighArt.iceFront, -3)
-        XCTAssertEqual(SleighArt.iceBack, 2.8)
-        XCTAssertEqual(SleighArt.iceShift, -0.25)
+        XCTAssertEqual(SleighArt.iceHalfWidth, 1.55)
+        XCTAssertEqual(SleighArt.iceFront, -3.8)
+        XCTAssertEqual(SleighArt.iceBack, 3.5)
+        XCTAssertEqual(SleighArt.iceShift, -0.6)
         XCTAssertEqual(SleighArt.iceTurn, context.evaluateScript("Math.PI / 2").toDouble(), accuracy: 1e-12)
     }
 }

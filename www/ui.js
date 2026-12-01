@@ -1273,7 +1273,7 @@
       // (the rocket art points up and is turned to face its way; the sleigh
       // already flies to the right)
       fly.innerHTML = '<span class="flyby-inner' + (flySkin.shape === 'sleigh' ? ' flyby-level' : '') + '">' +
-        skinSvg(flySkin, getFlame(selectedFlame)) + '</span>';
+        skinSvg(flySkin, getFlame(selectedFlame), true) + '</span>';
       el.startStars.appendChild(fly);
       setTimeout(function () { fly.remove(); }, 8500);
     }, 17000);
@@ -1976,17 +1976,24 @@
   // The Santa Sleigh skin's card art: the very shapes the game draws
   // (game.js santaSleighShapes) in the 40×64 card space, with the reindeer
   // wearing `flame` (the pilot's equipped fire).
-  var SLEIGH_CARD_R = 6.6;
+  // The card shows a close-up (Santa in the sleigh, Rudolph above) so it
+  // is as large as the rockets beside it; `wide` (the flyby) keeps the
+  // whole team in a row.
+  var SLEIGH_CARD_R = 10;
+  var SLEIGH_WIDE_R = 5.2;
   var sleighSvgCount = 0;       // every picture gets its own gradient ids
-  function santaSleighSvg(flame) {
-    return '<svg viewBox="0 0 40 64"><g transform="translate(19.4 33.6)">' +
-      sleighShapesSvg(window.NeonNebula.santaSleighShapes(SLEIGH_CARD_R, flame || null), 'sleigh' + (++sleighSvgCount)) +
-      '</g></svg>';
+  function santaSleighSvg(flame, wide) {
+    var shapes = wide
+      ? window.NeonNebula.santaSleighShapes(SLEIGH_WIDE_R, flame || null)
+      : window.NeonNebula.santaSleighShapes(SLEIGH_CARD_R, flame || null, true);
+    return '<svg viewBox="0 0 40 64"><g transform="translate(' + (wide ? '19.4 33.6' : '20 32') + ')">' +
+      sleighShapesSvg(shapes, 'sleigh' + (++sleighSvgCount)) + '</g></svg>';
   }
 
-  // `flame` only matters to the Santa Sleigh, whose reindeer wear it.
-  function skinSvg(skin, flame) {
-    if (skin.shape === 'sleigh') return santaSleighSvg(flame);
+  // `flame` only matters to the Santa Sleigh, whose reindeer wear it (and
+  // `wide`, which asks for its whole team in a row).
+  function skinSvg(skin, flame, wide) {
+    if (skin.shape === 'sleigh') return santaSleighSvg(flame, wide);
     var hull = skin.hull || ['#94a3b8', '#f1f5f9', '#e2e8f0', '#64748b'];
     var win = (skin.window || ['#e0f2fe', '#67e8f9', '#0e7490'])[1];
     var gradStops = skin.accentGradient || (skin.animated ? ['#f472b6', '#a855f7', '#22d3ee'] : null);

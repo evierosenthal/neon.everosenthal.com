@@ -279,7 +279,10 @@ The whole picture is one list of shapes built by `santaSleighShapes(R, flame)` i
 play that list, and the iOS app's `SleighArt.swift` is a line-for-line twin checked against it by
 a test — change the path strings in both or in neither. It is shaded like the fancy rockets: a shape
 with `grad` is filled with a gradient (the sleigh, Santa, the sack, the reindeer), and the sleigh,
-the three near reindeer (in the fire's color) and Rudolph's nose glow. The fire's powers and its thruster
+the three near reindeer (in the fire's color) and Rudolph's nose glow. Santa is drawn larger than
+life (`SANTA_ZOOM`), with glasses, a curly beard and fur trim. The Tailor card and the home rocket show a close-up instead of the whole
+team — Santa in the sleigh with Rudolph above (`santaSleighShapes(R, flame, true)`) — so the
+picture is as large as the rockets beside it; the flyby keeps the team in a row. The fire's powers and its thruster
 sparks work as on any ship; only the exhaust drawing is replaced. A freezing sleigh's ice lies
 along the team, from the back of the sleigh to Rudolph (`SLEIGH_ICE`).
 
