@@ -749,7 +749,8 @@
 
   // Santa Sleigh: Santa's "Ho!" each time his sleigh loses a reindeer (a
   // computer voice, see README).
-  var santaHoSound = new Audio('sounds/santa-ho.m4a');
+  // (?v= makes browsers fetch the clip again whenever it is replaced: bump it then)
+  var santaHoSound = new Audio('sounds/santa-ho.m4a?v=6');
   santaHoSound.preload = 'auto';
   var SANTA_HO_LEVEL = 1.0;
   santaHoSound.volume = SANTA_HO_LEVEL;

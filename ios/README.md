@@ -118,8 +118,8 @@ like the fancy rockets) and a few glow. `shapes(R:flame:card: true)` is the
 close-up (Santa in the sleigh, Rudolph above) the Tailor card and home
 rocket show; the flyby keeps the whole team (`drawSkin(wide: true)`).
 In a run Santa says "Ho!" out loud whenever a reindeer falls
-(`engineSleighDidSayHo` → `santa-ho.m4a`, a macOS `say` voice — personal,
-non-commercial license, replace before shipping), winks
+(`engineSleighDidSayHo` → `santa-ho.m4a`, one "Ho" cut from a Myinstants
+Santa clip — no reuse license, replace before shipping), winks
 now and then once the run is 30 s old (`SleighArt.winks`), and has one
 reindeer per life: they drop out of the sky as the hull is damaged or the
 ship freezes, and the sleigh falls when the hull is destroyed
