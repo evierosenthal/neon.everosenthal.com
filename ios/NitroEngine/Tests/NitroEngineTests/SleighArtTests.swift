@@ -21,9 +21,9 @@ final class SleighArtTests: XCTestCase {
     }
 
     private func webShapes(_ context: JSContext, R: Double, flame: Flame?, card: Bool, wink: Bool = false,
-                           team: Int = SleighArt.reindeerCount, solo: Int? = nil) throws -> [[String: Any]] {
+                           team: Int = SleighArt.reindeerCount, solo: Int? = nil, trot: Bool = false) throws -> [[String: Any]] {
         let oracle = OracleParityTests()
-        let json = context.evaluateScript("JSON.stringify(NeonNebula.santaSleighShapes(\(R), \(oracle.js(flame)), { card: \(card), wink: \(wink), team: \(team)\(solo.map { ", solo: \($0)" } ?? "") }))").toString() ?? ""
+        let json = context.evaluateScript("JSON.stringify(NeonNebula.santaSleighShapes(\(R), \(oracle.js(flame)), { card: \(card), wink: \(wink), trot: \(trot), team: \(team)\(solo.map { ", solo: \($0)" } ?? "") }))").toString() ?? ""
         let parsed = try JSONSerialization.jsonObject(with: Data(json.utf8))
         return try XCTUnwrap(parsed as? [[String: Any]])
     }
@@ -38,13 +38,14 @@ final class SleighArtTests: XCTestCase {
             // the game's team (and with Santa winking), the flyby's, and the card's close-up
             // also with reindeer lost, and each piece alone as it falls
             let n = SleighArt.reindeerCount
-            var looks: [(Double, Bool, Bool, Int, Int?)] = [(15.0, false, false, n, nil), (15.0, false, true, n, nil), (5.2, false, false, n, nil), (10.0, true, false, n, nil)]
-            for team in 0..<n { looks.append((15.0, false, false, team, nil)) }
-            for solo in 0...n { looks.append((15.0, false, false, n, solo)) }
-            for (R, card, wink, team, solo) in looks {
+            var looks: [(Double, Bool, Bool, Int, Int?, Bool)] = [(15.0, false, false, n, nil, false), (15.0, false, true, n, nil, false), (5.2, false, false, n, nil, false), (10.0, true, false, n, nil, false)]
+            for team in 0..<n { looks.append((15.0, false, false, team, nil, false)) }
+            for solo in 0...n { looks.append((15.0, false, false, n, solo, false)) }
+            for solo in 0..<n { looks.append((15.0, false, false, n, solo, true)) } // the other step of the trot
+            for (R, card, wink, team, solo, trot) in looks {
                 let name = "\(flame?.id ?? "no fire") R=\(R)\(card ? " card" : "")\(wink ? " wink" : "") team \(team) solo \(String(describing: solo))"
-                let web = try webShapes(context, R: R, flame: flame, card: card, wink: wink, team: team, solo: solo)
-                let mine = SleighArt.shapes(R: R, flame: flame, card: card, wink: wink, team: team, solo: solo)
+                let web = try webShapes(context, R: R, flame: flame, card: card, wink: wink, team: team, solo: solo, trot: trot)
+                let mine = SleighArt.shapes(R: R, flame: flame, card: card, wink: wink, team: team, solo: solo, trot: trot)
                 XCTAssertEqual(mine.count, web.count, "\(name): shape count")
                 guard mine.count == web.count else { continue }
                 for (i, (a, b)) in zip(mine, web).enumerated() {
@@ -171,8 +172,9 @@ final class SleighArtTests: XCTestCase {
         XCTAssertEqual((0...5).map { SleighArt.teamLeft(health: 100, frozen: $0) }, [5, 4, 3, 2, 1, 0])
         let source = try String(contentsOf: OracleParityTests.gameJSURL(), encoding: .utf8)
         XCTAssertTrue(source.contains("var SLEIGH_FALL = { vx: -1.2, vxStep: -0.3, vy: -3.2, gravity: 0.22, spin: 0.09 };"))
-        XCTAssertTrue(source.contains("var SLEIGH_RETURN = { speed: 9, startX: -200, startY: 40, lean: -0.9, eat: 54, bite: 18 };"))
-        XCTAssertEqual([SleighArt.returnSpeed, SleighArt.returnStartX, SleighArt.returnStartY, SleighArt.returnLean], [9, -200, 40, -0.9])
+        XCTAssertTrue(source.contains("var SLEIGH_RETURN = { speed: 5, startX: -260, startY: 40, lean: -0.55, eat: 54, bite: 18, step: 7, hop: 0.22 };"))
+        XCTAssertEqual([SleighArt.returnSpeed, SleighArt.returnStartX, SleighArt.returnStartY, SleighArt.returnLean, SleighArt.returnHop], [5, -260, 40, -0.55, 0.22])
+        XCTAssertEqual(SleighArt.returnStep, 7)
         XCTAssertEqual([SleighArt.returnEat, SleighArt.returnBite], [54, 18])
         XCTAssertTrue(source.contains("var SLEIGH_HO = [-2.1, -3, '#fde68a', 1.3];"))
         XCTAssertEqual([SleighArt.hoX, SleighArt.hoY, SleighArt.hoScale], [-2.1, -3, 1.3])

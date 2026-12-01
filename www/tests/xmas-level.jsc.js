@@ -343,7 +343,7 @@ section('frozen solid: five snowflake hits and the ship crumbles');
   check(first === 1800 && winks === 9 * 40, 'Santa winks from frame 1800, 40 frames in every 480 (' + first + ', ' + winks + ')');
   var open = JSON.stringify(NeonNebula.santaSleighShapes(15, null)), shut = JSON.stringify(NeonNebula.santaSleighShapes(15, null, { wink: true }));
   check(open !== shut && NeonNebula.santaSleighShapes(15, null, { wink: true }).filter(function (sh) { return sh.glow; }).length === 7,
-    'the wink closes an eye and adds a glowing twinkle');
+    'the wink changes an eye and adds a glowing twinkle');
 })();
 
 // ---------------------------------------------------------------------------

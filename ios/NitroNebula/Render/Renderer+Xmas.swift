@@ -164,11 +164,11 @@ extension Renderer {
     /// The sleigh picture for a ship radius and fire, kept so the string
     /// paths are only parsed once per look (game.js sleighShapeCache).
     func sleighShapes(_ R: CGFloat, flame: Flame?, wink: Bool = false,
-                      team: Int = SleighArt.reindeerCount, solo: Int? = nil) -> [SleighShape] {
-        let key = "\(R)|\(flame?.id ?? "")|\(wink)|\(team)|\(solo ?? -1)"
+                      team: Int = SleighArt.reindeerCount, solo: Int? = nil, trot: Bool = false) -> [SleighShape] {
+        let key = "\(R)|\(flame?.id ?? "")|\(wink)|\(team)|\(solo ?? -1)|\(trot)"
         if let hit = sleighShapeCache[key] { return hit }
         if sleighShapeCache.count >= 40 { sleighShapeCache.removeAll() }
-        let shapes = SleighArt.shapes(R: Double(R), flame: flame, wink: wink, team: team, solo: solo)
+        let shapes = SleighArt.shapes(R: Double(R), flame: flame, wink: wink, team: team, solo: solo, trot: trot)
         sleighShapeCache[key] = shapes
         return shapes
     }
@@ -202,11 +202,11 @@ extension Renderer {
     /// and two pairs of reindeer. There is no exhaust: the reindeer wear the
     /// pilot's fire instead (SleighArt, shared with the web's game.js).
     func drawSantaSleigh(_ R: CGFloat, flame: Flame?, wink: Bool = false,
-                         team: Int = SleighArt.reindeerCount, solo: Int? = nil, _ ctx: CGContext) {
+                         team: Int = SleighArt.reindeerCount, solo: Int? = nil, trot: Bool = false, _ ctx: CGContext) {
         ctx.saveGState()
         ctx.setLineCap(.round)
         ctx.setLineJoin(.round)
-        for shape in sleighShapes(R, flame: flame, wink: wink, team: team, solo: solo) {
+        for shape in sleighShapes(R, flame: flame, wink: wink, team: team, solo: solo, trot: trot) {
             let path = Renderer.sleighPath(shape)
             if let fill = shape.fill {
                 if let grad = shape.grad, grad.stops.count >= 2 {
@@ -313,13 +313,18 @@ extension Renderer {
             let R = CGFloat(r.radius)
             let frame = Double(f.state.frame)
             ctx.saveGState()
-            ctx.translateBy(x: CGFloat(r.x), y: CGFloat(r.y))
-            if r.eating < 0 {
-                ctx.rotate(by: CGFloat(SleighArt.returnLean + 0.14 * sin(frame * 0.6)))
+            // trotting: the two leg poses in turn, with a hop on every step
+            let running = r.eating < 0
+            let step = running ? frame / Double(SleighArt.returnStep) : 0
+            let hop = running ? abs(sin(step * .pi)) * Double(R) * SleighArt.returnHop : 0
+            ctx.translateBy(x: CGFloat(r.x), y: CGFloat(r.y - hop))
+            if running {
+                ctx.rotate(by: CGFloat(SleighArt.returnLean + 0.08 * sin(step * .pi * 2)))
             } else {
                 ctx.rotate(by: CGFloat(0.1 * sin(frame * 0.7))) // munching nods
             }
-            drawSantaSleigh(R, flame: r.pilot == .player1 ? f.config.flame : f.config.flame2, solo: r.kind, ctx)
+            drawSantaSleigh(R, flame: r.pilot == .player1 ? f.config.flame : f.config.flame2, solo: r.kind,
+                            trot: running && Int(step.rounded(.down)) % 2 == 1, ctx)
             if r.eating > 0 {
                 let treats = (r.eating + SleighArt.returnBite - 1) / SleighArt.returnBite
                 for t in 0..<treats {

@@ -380,12 +380,13 @@ nonisolated final class RenderTests: XCTestCase {
                                "no exhaust under the sleigh at \(dy) R (\(tag))")
             }
 
-            // Rudolph's back: a red blanket for Classic Fire, steel for Iron Forge.
+            // Rudolph's back: his bare orange coat for Classic Fire (the fire
+            // only colors his collar), steel for Iron Forge.
             let back = sleighPoint(sleigh, along: 1.86, down: -0.166)
             let plated = render(scene(fire: armor, paused: false), renderer: renderer, name: "render-sleigh-\(armor.id)-\(tag).png")
             XCTAssertTrue(differs(plated, flying, back), "\(armor.id): armor on the reindeer (\(tag))")
             let blanket = flying.pixel(x: back.0, y: back.1, scale: s)
-            XCTAssertTrue(blanket.r > 150 && blanket.g < 90, "Classic Fire: a red blanket (\(tag))")
+            XCTAssertTrue(blanket.r > 190 && blanket.g > 90 && blanket.g < 215 && blanket.b < 150, "Classic Fire: the bare orange coat (\(tag))")
             let steel = plated.pixel(x: back.0, y: back.1, scale: s)
             XCTAssertTrue(abs(Int(steel.r) - Int(steel.b)) < 60 && steel.g > 110, "\(armor.id): steel plate (\(tag))")
 

@@ -297,7 +297,8 @@ In a run the sleigh also acts a little:
   `syncSleighTeams`), the rear ones first and Rudolph last. When enough treats have repaired
   the hull (each treat mends 5 %, a reindeer is 20 %) — or the ship thaws — the reindeer runs
   back up from under the screen, eats three treats at its place and is back on the reins
-  (`state.returners`, `SLEIGH_RETURN`). When the hull is destroyed the sleigh falls with Santa in it.
+  (`state.returners`, `SLEIGH_RETURN`). It trots: two leg poses in turn
+  (`REINDEER_TROT_LEGS`) with a hop on every step. When the hull is destroyed the sleigh falls with Santa in it.
   This is a picture of the lives, not a rule change: the sleigh survives exactly as many hits
   as any other ship. The fire's powers and its thruster
 sparks work as on any ship; only the exhaust drawing is replaced. A freezing sleigh's ice lies
