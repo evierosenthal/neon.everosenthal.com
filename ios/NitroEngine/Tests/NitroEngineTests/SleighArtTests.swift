@@ -174,6 +174,9 @@ final class SleighArtTests: XCTestCase {
         XCTAssertTrue(source.contains("var SLEIGH_RETURN = { speed: 9, startX: -200, startY: 40, lean: -0.9, eat: 54, bite: 18 };"))
         XCTAssertEqual([SleighArt.returnSpeed, SleighArt.returnStartX, SleighArt.returnStartY, SleighArt.returnLean], [9, -200, 40, -0.9])
         XCTAssertEqual([SleighArt.returnEat, SleighArt.returnBite], [54, 18])
+        XCTAssertTrue(source.contains("var SLEIGH_HO = [-2.1, -3, '#fde68a', 1.3];"))
+        XCTAssertEqual([SleighArt.hoX, SleighArt.hoY, SleighArt.hoScale], [-2.1, -3, 1.3])
+        XCTAssertEqual(SleighArt.hoColor, "#fde68a")
         XCTAssertEqual([SleighArt.fallVx, SleighArt.fallVxStep, SleighArt.fallVy, SleighArt.fallGravity, SleighArt.fallSpin], [-1.2, -0.3, -3.2, 0.22, 0.09])
     }
 

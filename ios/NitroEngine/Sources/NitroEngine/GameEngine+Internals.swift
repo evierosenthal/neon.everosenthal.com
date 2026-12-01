@@ -51,7 +51,10 @@ extension GameEngine {
                         dropFromSleigh(p, k)
                     }
                 }
-                delegate?.engineSleighDidSayHo(self) // Santa says "Ho!" as a reindeer goes
+                // Santa says "HO!" as a reindeer goes: a word beside him (one random, its id)
+                addFloatingText(x: p.x + p.radius * SleighArt.hoX, y: p.y + p.radius * SleighArt.hoY,
+                                text: "HO!", color: SleighArt.hoColor, scale: SleighArt.hoScale)
+                delegate?.engineSleighDidSayHo(self)
             }
             if left > p.team {
                 // treats repaired the hull (or the ship thawed): they run back

@@ -116,6 +116,12 @@ public enum SleighArt {
     public static let returnLean = -0.9
     public static let returnEat = 54
     public static let returnBite = 18
+    /// "HO!" pops up beside Santa when his sleigh loses a reindeer: where
+    /// (in ship radii from the ship's centre), its color and size.
+    public static let hoX = -2.1
+    public static let hoY = -3.0
+    public static let hoColor: CSSColor = "#fde68a"
+    public static let hoScale = 1.3
     /// Reindeer art units -> ship radii.
     public static let reindeerScale = 0.55
     /// The team, back to front: (x, y, lean) along the flight line (in ship

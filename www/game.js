@@ -289,6 +289,9 @@
   var SLEIGH_ICE_TURN = Math.PI / 2 + SLEIGH_TILT;
   var SLEIGH_ICE = [1.55, -3.8, 3.5, -0.6];
   var SANTA_ZOOM = 1.5;
+  // "HO!" pops up beside Santa when his sleigh loses a reindeer: where (in
+  // ship radii from the ship's centre), its color and size.
+  var SLEIGH_HO = [-2.1, -3, '#fde68a', 1.3];
   // Santa winks at a pilot who is getting far: once a run is this many
   // frames old (30 s), for SLEIGH_WINK_FRAMES out of every SLEIGH_WINK_EVERY.
   var SLEIGH_WINK_AFTER = 1800;
@@ -765,7 +768,8 @@
       // solid and is crumbling (instead of onDeath) — the crumble sound.
       onFreeze: (callbacks && callbacks.onFreeze) || function () {},
       onShatter: (callbacks && callbacks.onShatter) || function () {},
-      // Santa Sleigh: Santa says "Ho!" (his sleigh just lost a reindeer).
+      // Santa Sleigh: Santa said "HO!" (his sleigh just lost a reindeer; the
+      // word is drawn by the game, nothing is played).
       onSleighHo: (callbacks && callbacks.onSleighHo) || function () {},
       // Secret quests: fired once when the last level is won (start of the
       // 'complete' banner) — ui.js pays the coins and unlocks the skins.
@@ -1008,7 +1012,11 @@
             dropFromSleigh(p, k);
           }
         }
-        if (left < p.team) handlers.onSleighHo(); // Santa says "Ho!" as a reindeer goes
+        if (left < p.team) {
+          // Santa says "HO!" as a reindeer goes: a word beside him (one random, its id)
+          addFloatingText(p.x + p.radius * SLEIGH_HO[0], p.y + p.radius * SLEIGH_HO[1], 'HO!', SLEIGH_HO[2], SLEIGH_HO[3]);
+          handlers.onSleighHo();
+        }
         for (k = SLEIGH_REINDEER - p.team - 1; k >= SLEIGH_REINDEER - left; k--) callReindeerBack(p, k);
         p.team = left;
         if (state.shipsDestroyed && !state.shattered && !p.sleighFell) {

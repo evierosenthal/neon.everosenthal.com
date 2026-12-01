@@ -38,11 +38,6 @@ extension AppState: @MainActor GameEngineDelegate {
         audio.playIceCrack()
     }
 
-    /// Santa Sleigh: a reindeer fell and Santa says "Ho!".
-    func engineSleighDidSayHo(_ engine: GameEngine) {
-        audio.playSantaHo()
-    }
-
     /// Christmas level: frozen solid, the ship crumbles (instead of the crash boom).
     func engineDidShatter(_ engine: GameEngine) {
         audio.playIceShatter()

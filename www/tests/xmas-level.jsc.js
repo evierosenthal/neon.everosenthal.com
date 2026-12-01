@@ -145,7 +145,7 @@ section('fail path: catch the snowflake on Easy, dodge the presents, let the clo
   // Snowflake hits freeze the ship a part at a time; they never dent the hull.
   check(maxFrozen >= 1 && maxFrozen < FREEZE_STAGES, 'a snowflake froze part of the ship (' + maxFrozen + '/' + FREEZE_STAGES + ')');
   check(frozenMismatch === 0, 'every frozen part was announced by onFreeze (' + frozenMismatch + ' frames out of step)');
-  check(__events.freezes.join(',') === [1, 2].slice(0, maxFrozen).join(','), 'onFreeze reports the stage (' + __events.freezes.join(',') + ')');
+  check(__events.freezes.join(',') === [1, 2, 3, 4].slice(0, maxFrozen).join(','), 'onFreeze reports the stage (' + __events.freezes.join(',') + ')');
   check(__events.health === 100 && __events.hits === 0, 'freezing costs no hull (health ' + __events.health + ', hits ' + __events.hits + ')');
   check(__events.shatters === 0 && __events.deaths === 0, 'the ship did not freeze solid');
   check(frozenAtFail === 0, 'the ice melts when the level ends (' + frozenAtFail + ')');
@@ -233,6 +233,8 @@ section('frozen solid: five snowflake hits and the ship crumbles');
     onSleighHo: function () { hoCalls++; }
   });
   // (flown in the Santa Sleigh, who says "Ho!" for every reindeer he loses)
+  var hoDraws = 0;
+  __ctx.fillText = function (text) { if (text === 'HO!') hoDraws++; return __ctx; };
   game.start({ initialDifficulty: 0.62, holiday: 'xmas', snowflakeSpawnFrame: 120, snowflakeAimAtShip: true,
     skin: { id: 'santa', name: 'Santa Sleigh', price: 0, secret: true, quest: 'xmas', shape: 'sleigh', accent: '#ef4444' } });
   releaseKeys();
@@ -297,7 +299,8 @@ section('frozen solid: five snowflake hits and the ship crumbles');
   check(fell === ICE_SHARDS, 'the chunks crumble away (' + fell + ' moved)');
   check(lastShardCount < ICE_SHARDS, 'chunks melt or fall off screen (' + lastShardCount + ' left at game over)');
   check(events.join(',') === 'start:1:xmas', 'the level neither failed nor was won: ' + events.join(','));
-  check(hoCalls === 5, 'Santa says "Ho!" out loud for each of the five reindeer he loses (' + hoCalls + ')');
+  delete __ctx.fillText;
+  check(hoCalls === 5 && hoDraws > 5, 'the word "HO!" pops up beside Santa for each of the five reindeer he loses (' + hoCalls + ' times, ' + hoDraws + ' draws)');
   check(fellOrder.join(',') === '0,1,2,3,4', 'a reindeer drops out of the sky at every hit, Rudolph last, and the frozen sleigh crumbles instead of falling (' + fellOrder.join(',') + ')');
   print('shatter path: frozen on frames ' + freezeFrames.join(', ') + ', game over on frame ' + gameOverFrame + ', score ' + __events.gameOver);
   game.stop();

@@ -286,12 +286,9 @@ picture is as large as the rockets beside it; the flyby keeps the team in a row.
 
 In a run the sleigh also acts a little:
 
-- **"Ho!"**: Santa says it out loud every time the sleigh loses a reindeer (`onSleighHo` →
-  `sounds/santa-ho.m4a`). The clip is the last "Ho", faded out before its trailing "l" sound (1.14–1.42 s, levelled, nothing else done to it) of the
-  Myinstants sound "Santa Ho Ho" (https://www.myinstants.com/en/instant/santa-ho-ho-46053/, file
-  `/media/sounds/santa-clause-ho-ho-ho-sound-effect-professional-and-free-mp3cut.mp3`): a real
-  Santa voice, after computer voices sounded too low and robotic. **Myinstants clips carry no
-  reuse license — like the zombie crunch, replace it before the game is published anywhere.**
+- **"HO!"** pops up beside Santa every time the sleigh loses a reindeer (a floating word, one
+  extra random for its id — mirrored on iOS; `onSleighHo` also fires but nothing is played: a
+  voice was tried and dropped).
 - **A wink**: once the run is 30 s old Santa winks, with a twinkle beside his hat, for 40 frames
   in every 480 (`sleighWinks`, drawing only).
 - **One reindeer per life** (`SLEIGH_REINDEER` = 5, like the Christmas level's `FREEZE_STAGES`):

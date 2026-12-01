@@ -37,7 +37,7 @@ public protocol GameEngineDelegate: AnyObject {
     /// game over follows GameConstants.shatterFrames later.
     func engineDidShatter(_ engine: GameEngine)
     /// Santa Sleigh (game.js onSleighHo): the sleigh lost a reindeer and
-    /// Santa says "Ho!" — his voice.
+    /// Santa said "HO!" (the word is drawn by the game, nothing is played).
     func engineSleighDidSayHo(_ engine: GameEngine)
 }
 
