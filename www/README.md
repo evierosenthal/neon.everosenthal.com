@@ -287,8 +287,9 @@ picture is as large as the rockets beside it; the flyby keeps the team in a row.
 In a run the sleigh also acts a little:
 
 - **"Ho!"**: Santa says it out loud every time the sleigh loses a reindeer (`onSleighHo` →
-  `sounds/santa-ho.m4a`). The clip is the macOS `say` voice "Ralph" speaking "Ho!", slowed 15 %
-  to deepen it — **Apple's system voices are licensed for personal, non-commercial use, so
+  `sounds/santa-ho.m4a`). The clip is the macOS `say` voice "Ralph" speaking "Ho! Ho! Ho!", the
+  three hos pulled close together and each played a little slower (deeper) than the last, after
+  the jolly "Ho Ho Ho" of the Santa sound effect the user pointed to — **Apple's system voices are licensed for personal, non-commercial use, so
   replace it before the game is published anywhere.**
 - **A wink**: once the run is 30 s old Santa winks, with a twinkle beside his hat, for 40 frames
   in every 480 (`sleighWinks`, drawing only).
