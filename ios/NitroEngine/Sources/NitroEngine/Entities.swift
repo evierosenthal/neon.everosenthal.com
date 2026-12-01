@@ -27,10 +27,28 @@ public struct Player: Hashable, Codable, Sendable {
     /// Parts of the ship frozen by snowflake hits in the Christmas level
     /// (0 ... GameConstants.freezeStages).
     public var frozen = 0
+    /// Santa Sleigh: reindeer still pulling (syncSleighTeams) ...
+    public var team = SleighArt.reindeerCount
+    /// ... and whether the sleigh itself has dropped.
+    public var sleighFell = false
 
     public init(id: PilotID, x: Double, y: Double, color: CSSColor) {
         self.id = id; self.x = x; self.y = y; self.color = color
     }
+}
+
+/// A piece of the Santa Sleigh dropping out of the sky (dropFromSleigh): a
+/// reindeer by number, or SleighArt.reindeerCount for the sleigh with Santa.
+public struct SleighFaller: Hashable, Codable, Sendable {
+    public var x: Double
+    public var y: Double
+    public var vx: Double
+    public var vy: Double
+    public var rotation: Double
+    public var spin: Double
+    public var kind: Int
+    public var radius: Double
+    public var pilot: PilotID
 }
 
 /// One chunk of a ship that froze solid (createIceShard): it waits `delay`

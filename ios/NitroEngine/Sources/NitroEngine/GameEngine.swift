@@ -245,6 +245,13 @@ public final class GameEngine {
         public var frozen2: Int? = nil
         public var shattered = false
         public var shards: [ShardInfo] = []
+        /// Santa Sleigh: what has dropped out of the sky (`out.fallers`).
+        public struct FallerInfo: Equatable, Sendable {
+            public var x: Double
+            public var y: Double
+            public var kind: Int
+        }
+        public var fallers: [FallerInfo] = []
 
         public static func == (l: DebugPositions, r: DebugPositions) -> Bool {
             func eq(_ a: (x: Double, y: Double, vx: Double, vy: Double)?, _ b: (x: Double, y: Double, vx: Double, vy: Double)?) -> Bool {
@@ -262,7 +269,7 @@ public final class GameEngine {
                 && l.boss == r.boss && l.suns == r.suns && l.asteroids == r.asteroids
                 && l.weapon == r.weapon && l.powerUps == r.powerUps
                 && l.frozen1 == r.frozen1 && l.frozen2 == r.frozen2
-                && l.shattered == r.shattered && l.shards == r.shards
+                && l.shattered == r.shattered && l.shards == r.shards && l.fallers == r.fallers
         }
     }
 
@@ -296,6 +303,7 @@ public final class GameEngine {
         out.frozen2 = s.player2?.frozen
         out.shattered = s.shattered
         out.shards = s.shards.map { DebugPositions.ShardInfo(x: r1($0.x), y: r1($0.y), delay: $0.delay, sides: $0.sides) }
+        out.fallers = s.fallers.map { DebugPositions.FallerInfo(x: r1($0.x), y: r1($0.y), kind: $0.kind) }
         return out
     }
 

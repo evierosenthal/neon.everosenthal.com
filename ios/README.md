@@ -116,7 +116,13 @@ compares the two lists for every fire, so change the path strings in both
 places or in neither. Shapes with `grad` are gradient fills (the art is shaded
 like the fancy rockets) and a few glow. `shapes(R:flame:card: true)` is the
 close-up (Santa in the sleigh, Rudolph above) the Tailor card and home
-rocket show; the flyby keeps the whole team (`drawSkin(wide: true)`). `Renderer+Xmas.swift` plays the list in the game and
+rocket show; the flyby keeps the whole team (`drawSkin(wide: true)`).
+In a run Santa says "HO!" when the sleigh is hit (`sleighSaysHo`), winks
+now and then once the run is 30 s old (`SleighArt.winks`), and has one
+reindeer per life: they drop out of the sky as the hull is damaged or the
+ship freezes, and the sleigh falls when the hull is destroyed
+(`SleighArt.teamLeft`, `syncSleighTeams`, `GameState.fallers`) — all
+mirrored from `game.js` and covered by the parity tests. `Renderer+Xmas.swift` plays the list in the game and
 `GearArt` plays it on the Tailor card, the home rocket and the flyby. Lead
 developers can find the snowflake any day of the year, 3 s into every
 Medium run, aimed at their ship.

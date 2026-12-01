@@ -163,11 +163,12 @@ extension Renderer {
 
     /// The sleigh picture for a ship radius and fire, kept so the string
     /// paths are only parsed once per look (game.js sleighShapeCache).
-    func sleighShapes(_ R: CGFloat, flame: Flame?) -> [SleighShape] {
-        let key = "\(R)|\(flame?.id ?? "")"
+    func sleighShapes(_ R: CGFloat, flame: Flame?, wink: Bool = false,
+                      team: Int = SleighArt.reindeerCount, solo: Int? = nil) -> [SleighShape] {
+        let key = "\(R)|\(flame?.id ?? "")|\(wink)|\(team)|\(solo ?? -1)"
         if let hit = sleighShapeCache[key] { return hit }
-        if sleighShapeCache.count >= 12 { sleighShapeCache.removeAll() }
-        let shapes = SleighArt.shapes(R: Double(R), flame: flame)
+        if sleighShapeCache.count >= 40 { sleighShapeCache.removeAll() }
+        let shapes = SleighArt.shapes(R: Double(R), flame: flame, wink: wink, team: team, solo: solo)
         sleighShapeCache[key] = shapes
         return shapes
     }
@@ -200,11 +201,12 @@ extension Renderer {
     /// right, with Santa waving from a red and gold sleigh behind Rudolph
     /// and two pairs of reindeer. There is no exhaust: the reindeer wear the
     /// pilot's fire instead (SleighArt, shared with the web's game.js).
-    func drawSantaSleigh(_ R: CGFloat, flame: Flame?, _ ctx: CGContext) {
+    func drawSantaSleigh(_ R: CGFloat, flame: Flame?, wink: Bool = false,
+                         team: Int = SleighArt.reindeerCount, solo: Int? = nil, _ ctx: CGContext) {
         ctx.saveGState()
         ctx.setLineCap(.round)
         ctx.setLineJoin(.round)
-        for shape in sleighShapes(R, flame: flame) {
+        for shape in sleighShapes(R, flame: flame, wink: wink, team: team, solo: solo) {
             let path = Renderer.sleighPath(shape)
             if let fill = shape.fill {
                 if let grad = shape.grad, grad.stops.count >= 2 {
@@ -292,6 +294,18 @@ extension Renderer {
 
     /// The ice chunks of a ship that froze solid: pale angular shards with a
     /// white rim and one facet line, fading out over their last half second.
+    /// Reindeer (and, at the end, the sleigh) that dropped out of the sky.
+    func drawSleighFallers(_ f: RenderFrame, _ ctx: CGContext) {
+        for faller in f.state.fallers {
+            ctx.saveGState()
+            ctx.translateBy(x: CGFloat(faller.x), y: CGFloat(faller.y))
+            ctx.rotate(by: CGFloat(faller.rotation))
+            drawSantaSleigh(CGFloat(faller.radius), flame: faller.pilot == .player1 ? f.config.flame : f.config.flame2,
+                            solo: faller.kind, ctx)
+            ctx.restoreGState()
+        }
+    }
+
     func drawIceShards(_ f: RenderFrame, _ ctx: CGContext) {
         for sh in f.state.shards {
             let size = CGFloat(sh.size)

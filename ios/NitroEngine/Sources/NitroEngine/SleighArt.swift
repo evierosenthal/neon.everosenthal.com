@@ -69,6 +69,47 @@ public enum SleighArt {
     public static let reach = 4.2
     /// Santa against his sleigh.
     public static let santaZoom = 1.5
+    /// Santa winks at a pilot who is getting far: once a run is this many
+    /// frames old (30 s), for `winkFrames` out of every `winkEvery`.
+    public static let winkAfter = 1800
+    public static let winkEvery = 480
+    public static let winkFrames = 40
+    public static func winks(frame: Int) -> Bool {
+        frame >= winkAfter && (frame - winkAfter) % winkEvery < winkFrames
+    }
+    /// Santa has one reindeer per life (the Christmas level's freezeStages):
+    /// the team thins out as the hull is damaged or the ship freezes — a
+    /// fifth of the hull, or one frozen part, per reindeer — and each one
+    /// lost drops out of the sky. They are numbered back to front: 0 and 2
+    /// the far-side partners, 1 and 3 the near ones, 4 Rudolph, who goes
+    /// last; `reindeerCount` itself stands for the sleigh with Santa, which
+    /// falls when the hull is destroyed.
+    public static let reindeerCount = 5
+    public static func teamLeft(health: Int, frozen: Int) -> Int {
+        let byHull = Int((Double(max(0, health) * reindeerCount) / 100).rounded(.up))
+        let byIce = reindeerCount - Int((Double(frozen * reindeerCount) / Double(GameConstants.freezeStages)).rounded(.up))
+        return max(0, min(reindeerCount, byHull, byIce))
+    }
+    /// Where piece `kind` rides, in ship radii from the ship's centre.
+    public static func slot(_ kind: Int) -> (x: Double, y: Double) {
+        if kind >= reindeerCount { return (-1.45 * size, 0.05 * size) }
+        if kind == reindeerCount - 1 { return (team[2].0 * size, team[2].1 * size) }
+        let i = kind >> 1, far = kind % 2 == 0
+        return ((team[i].0 + (far ? 0.14 : 0)) * size, (team[i].1 - (far ? 0.17 : 0)) * size)
+    }
+    /// A piece that drops out of the sky: it hops (vy), drifts back (vx, a
+    /// little more for each kind), tumbles (spin) and falls (gravity).
+    public static let fallVx = -1.2
+    public static let fallVxStep = -0.3
+    public static let fallVy = -3.2
+    public static let fallGravity = 0.22
+    public static let fallSpin = 0.09
+    /// "HO!" pops up at Santa when his sleigh hits an asteroid: where (in
+    /// ship radii from the ship's centre), its color and size.
+    public static let hoX = -2.1
+    public static let hoY = -3.0
+    public static let hoColor: CSSColor = "#fde68a"
+    public static let hoScale = 1.3
     /// Reindeer art units -> ship radii.
     public static let reindeerScale = 0.55
     /// The team, back to front: (x, y, lean) along the flight line (in ship
@@ -110,9 +151,14 @@ public enum SleighArt {
     /// for the close-up the Tailor card and the home screen show instead of
     /// the whole team: Santa in his sleigh with Rudolph leaping above, laid
     /// out for a portrait card 4 R wide and 6.4 R tall.
-    public static func shapes(R: Double, flame: Flame?, card: Bool = false) -> [SleighShape] {
-        var b = Builder(R: R, flame: flame)
-        b.build(card: card)
+    /// `wink` closes Santa's eye and adds a twinkle beside his hat; `team`
+    /// is how many reindeer are left (the rear ones go first); `solo` asks
+    /// for one piece alone about its own centre, as it falls (a reindeer by
+    /// number, or `reindeerCount` for the sleigh with Santa).
+    public static func shapes(R: Double, flame: Flame?, card: Bool = false, wink: Bool = false,
+                              team: Int = SleighArt.reindeerCount, solo: Int? = nil) -> [SleighShape] {
+        var b = Builder(R: R, flame: flame, wink: wink)
+        b.build(card: card, team: team, solo: solo)
         return b.shapes
     }
 
@@ -127,8 +173,10 @@ public enum SleighArt {
         let power: FlamePower?
         let rainbow: Bool
         let gear: CSSColor
+        let wink: Bool
 
-        init(R: Double, flame: Flame?) {
+        init(R: Double, flame: Flame?, wink: Bool) {
+            self.wink = wink
             st = Frame(k: R, a: 0, x: 0, y: 0)
             power = flame?.power
             rainbow = flame?.animatedPal ?? false
@@ -381,9 +429,13 @@ public enum SleighArt {
             fill("#f4a6a0", "C 0.11 -0.83 0.045")                                        // cheek
             fill("#f08c84", "C 0.27 -0.84 0.055")                                        // nose
             fill("#fde4df", "C 0.255 -0.86 0.018")
-            fill("#1c1009", "C 0.16 -0.92 0.03")                                         // eyes
+            if wink {
+                stroke("#1c1009", 0.022, "M 0.12 -0.905 Q 0.16 -0.95 0.2 -0.905")        // a winking eye
+            } else {
+                fill("#1c1009", "C 0.16 -0.92 0.03")                                     // eyes
+                fill("#ffffff", "C 0.17 -0.93 0.01")
+            }
             fill("#1c1009", "C 0.3 -0.925 0.027")
-            fill("#ffffff", "C 0.17 -0.93 0.01")
             fill("#ffffff", "C 0.31 -0.935 0.009")
             stroke("#fbbf24", 0.014, "C 0.16 -0.915 0.055")                              // glasses
             stroke("#fbbf24", 0.014, "C 0.3 -0.92 0.05")
@@ -409,6 +461,12 @@ public enum SleighArt {
             fill("#14532d", "C 0.74 -0.96 0.13")                                         // its mitten
             fill("#16a34a", "C 0.735 -0.97 0.108")
             fill("#16a34a", "C 0.63 -1.01 0.05")
+            if wink {                                                                    // the wink's twinkle
+                push(0.5, -1.22, 0, 1)
+                add("#fef9c3", nil, 0, "M 0 -0.24 Q 0.03 -0.03 0.24 0 Q 0.03 0.03 0 0.24 Q -0.03 0.03 -0.24 0 Q -0.03 -0.03 0 -0.24 Z", "#fde047", 10)
+                fill("#ffffff", "C 0 0 0.05")
+                pop()
+            }
             unzoom()
             stroke("#b45309", 0.13, SleighArt.runner)                                       // runner: a gold tube
             stroke("#fbbf24", 0.08, SleighArt.runner)
@@ -433,7 +491,7 @@ public enum SleighArt {
             pop()
         }
 
-        mutating func build(card: Bool) {
+        mutating func build(card: Bool, team left: Int, solo: Int?) {
             if card {
                 // Reins from Santa's mitten up to Rudolph's harness, then the two
                 stroke("#92400e", 0.07, "M 0.97 1.28 Q 1.75 0.3 0.64 -1.1")
@@ -448,24 +506,51 @@ public enum SleighArt {
                 return
             }
 
+            let count = SleighArt.reindeerCount
+            if let solo {
+                // One piece alone, about its own centre
+                push(0, 0, 0, SleighArt.size)
+                if solo >= count {
+                    push(0, 0, 0, SleighArt.sleighScale)
+                    sleighAndSanta()
+                } else {
+                    push(0, 0, 0, SleighArt.reindeerScale)
+                    if solo < count - 1 && solo % 2 == 0 {
+                        reindeer(far: true, redNose: false)
+                        stroke(gear, 0.1, "M 0.26 -0.27 Q 0.4 0 0.3 0.27")
+                    } else {
+                        reindeer(far: false, redNose: solo == count - 1)
+                        reindeerGear()
+                    }
+                }
+                pop()
+                pop()
+                return
+            }
+
+            let gone = count - left  // the reindeer numbered below this have fallen
             push(0, 0, SleighArt.tilt, SleighArt.size)
             push(-1.45, 0.05, 0, SleighArt.sleighScale)
             sleighAndSanta()
             pop()
 
             // --- Reins: Santa's mitten -> each harness -> Rudolph ---
-            stroke("#92400e", 0.07, "M -0.88 -0.24 Q -0.4 -0.3 0.25 -0.06 L 1.12 -0.12 L 2 -0.24")
-            stroke("#fbbf24", 0.04, "M -0.88 -0.24 Q -0.4 -0.3 0.25 -0.06 L 1.12 -0.12 L 2 -0.24")
+            if left > 0 {
+                stroke("#92400e", 0.07, "M -0.88 -0.24 Q -0.4 -0.3 0.25 -0.06 L 1.12 -0.12 L 2 -0.24")
+                stroke("#fbbf24", 0.04, "M -0.88 -0.24 Q -0.4 -0.3 0.25 -0.06 L 1.12 -0.12 L 2 -0.24")
+            }
 
             // --- The team: the far-side partners first, then the near side ---
             let team = SleighArt.team
             for i in 0..<(team.count - 1) {
+                if i * 2 < gone { continue }
                 push(team[i].0 + 0.14, team[i].1 - 0.17, team[i].2, SleighArt.reindeerScale)
                 reindeer(far: true, redNose: false)
                 stroke(gear, 0.1, "M 0.26 -0.27 Q 0.4 0 0.3 0.27")
                 pop()
             }
             for i in 0..<team.count {
+                if min(i * 2 + 1, count - 1) < gone { continue }
                 push(team[i].0, team[i].1, team[i].2, SleighArt.reindeerScale)
                 reindeer(far: false, redNose: i == team.count - 1)
                 reindeerGear()

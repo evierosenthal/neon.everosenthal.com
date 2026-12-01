@@ -20,9 +20,10 @@ final class SleighArtTests: XCTestCase {
         }
     }
 
-    private func webShapes(_ context: JSContext, R: Double, flame: Flame?, card: Bool) throws -> [[String: Any]] {
+    private func webShapes(_ context: JSContext, R: Double, flame: Flame?, card: Bool, wink: Bool = false,
+                           team: Int = SleighArt.reindeerCount, solo: Int? = nil) throws -> [[String: Any]] {
         let oracle = OracleParityTests()
-        let json = context.evaluateScript("JSON.stringify(NeonNebula.santaSleighShapes(\(R), \(oracle.js(flame)), \(card)))").toString() ?? ""
+        let json = context.evaluateScript("JSON.stringify(NeonNebula.santaSleighShapes(\(R), \(oracle.js(flame)), { card: \(card), wink: \(wink), team: \(team)\(solo.map { ", solo: \($0)" } ?? "") }))").toString() ?? ""
         let parsed = try JSONSerialization.jsonObject(with: Data(json.utf8))
         return try XCTUnwrap(parsed as? [[String: Any]])
     }
@@ -34,10 +35,16 @@ final class SleighArtTests: XCTestCase {
         let fires: [Flame?] = [nil] + GearCatalog.flames.map { Optional($0) }
         for flame in fires {
             // the game's team, the flyby's, and the card's close-up
-            for (R, card) in [(15.0, false), (5.2, false), (10.0, true)] {
-                let name = "\(flame?.id ?? "no fire") R=\(R)\(card ? " card" : "")"
-                let web = try webShapes(context, R: R, flame: flame, card: card)
-                let mine = SleighArt.shapes(R: R, flame: flame, card: card)
+            // the game's team (and with Santa winking), the flyby's, and the card's close-up
+            // also with reindeer lost, and each piece alone as it falls
+            let n = SleighArt.reindeerCount
+            var looks: [(Double, Bool, Bool, Int, Int?)] = [(15.0, false, false, n, nil), (15.0, false, true, n, nil), (5.2, false, false, n, nil), (10.0, true, false, n, nil)]
+            for team in 0..<n { looks.append((15.0, false, false, team, nil)) }
+            for solo in 0...n { looks.append((15.0, false, false, n, solo)) }
+            for (R, card, wink, team, solo) in looks {
+                let name = "\(flame?.id ?? "no fire") R=\(R)\(card ? " card" : "")\(wink ? " wink" : "") team \(team) solo \(String(describing: solo))"
+                let web = try webShapes(context, R: R, flame: flame, card: card, wink: wink, team: team, solo: solo)
+                let mine = SleighArt.shapes(R: R, flame: flame, card: card, wink: wink, team: team, solo: solo)
                 XCTAssertEqual(mine.count, web.count, "\(name): shape count")
                 guard mine.count == web.count else { continue }
                 for (i, (a, b)) in zip(mine, web).enumerated() {
@@ -130,6 +137,42 @@ final class SleighArtTests: XCTestCase {
             XCTAssertGreaterThan(reach, 2, "\(flame?.id ?? "no fire"): the team reaches well past the rocket's nose")
             XCTAssertLessThan(reach, SleighArt.reach, "\(flame?.id ?? "no fire"): inside the sprite")
         }
+    }
+
+    /// Santa winks on the same frames as the web's, only once the run is
+    /// 30 s old, and the wink changes the picture (an eye and a twinkle).
+    func testWinkClockMatchesTheWeb() throws {
+        let context = try OracleParityTests().loadOracle()
+        var winking = 0
+        for frame in 0..<6000 {
+            let web = context.evaluateScript("NeonNebula.sleighWinks(\(frame))").toBool()
+            XCTAssertEqual(SleighArt.winks(frame: frame), web, "frame \(frame)")
+            if SleighArt.winks(frame: frame) { winking += 1 }
+        }
+        XCTAssertFalse(SleighArt.winks(frame: SleighArt.winkAfter - 1), "not before the pilot has got far")
+        XCTAssertTrue(SleighArt.winks(frame: SleighArt.winkAfter))
+        XCTAssertEqual(winking, 9 * SleighArt.winkFrames, "only occasionally")
+        let open = SleighArt.shapes(R: 15, flame: nil), wink = SleighArt.shapes(R: 15, flame: nil, wink: true)
+        XCTAssertNotEqual(open, wink)
+        XCTAssertEqual(wink.filter { $0.glow != nil }.count, open.filter { $0.glow != nil }.count + 1, "the twinkle glows")
+    }
+
+    /// One reindeer per life, counted the way the web counts them.
+    func testTeamFollowsTheLivesLikeTheWeb() throws {
+        let context = try OracleParityTests().loadOracle()
+        for health in stride(from: -30, through: 140, by: 1) {
+            for frozen in 0...GameConstants.freezeStages {
+                let web = Int(context.evaluateScript("NeonNebula.sleighTeamLeft(\(health), \(frozen))").toInt32())
+                XCTAssertEqual(SleighArt.teamLeft(health: health, frozen: frozen), web, "health \(health) frozen \(frozen)")
+            }
+        }
+        XCTAssertEqual(SleighArt.reindeerCount, GameConstants.freezeStages, "as many reindeer as lives")
+        XCTAssertEqual([100, 75, 50, 25, 0].map { SleighArt.teamLeft(health: $0, frozen: 0) }, [5, 4, 3, 2, 0])
+        XCTAssertEqual((0...5).map { SleighArt.teamLeft(health: 100, frozen: $0) }, [5, 4, 3, 2, 1, 0])
+        let source = try String(contentsOf: OracleParityTests.gameJSURL(), encoding: .utf8)
+        XCTAssertTrue(source.contains("var SLEIGH_FALL = { vx: -1.2, vxStep: -0.3, vy: -3.2, gravity: 0.22, spin: 0.09 };"))
+        XCTAssertEqual([SleighArt.fallVx, SleighArt.fallVxStep, SleighArt.fallVy, SleighArt.fallGravity, SleighArt.fallSpin], [-1.2, -0.3, -3.2, 0.22, 0.09])
+        XCTAssertTrue(source.contains("var SLEIGH_HO = [-2.1, -3, '#fde68a', 1.3];"))
     }
 
     func testIceBarConstantsMatchTheWeb() throws {

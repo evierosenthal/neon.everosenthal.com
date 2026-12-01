@@ -36,6 +36,7 @@ extension GameEngine {
 
         if s.dying {
             updateDeathSequence()
+            syncSleighTeams()
             return
         }
 
@@ -142,6 +143,8 @@ extension GameEngine {
         if s.floatingTexts.count > 12 {
             s.floatingTexts.removeFirst(s.floatingTexts.count - 12)
         }
+
+        syncSleighTeams()
 
         // Screen shake (L1269)
         if shake > 0 { shake *= 0.9 }

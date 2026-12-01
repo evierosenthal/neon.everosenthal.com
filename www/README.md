@@ -282,7 +282,21 @@ with `grad` is filled with a gradient (the sleigh, Santa, the sack, the reindeer
 the three near reindeer (in the fire's color) and Rudolph's nose glow. Santa is drawn larger than
 life (`SANTA_ZOOM`), with glasses, a curly beard and fur trim. The Tailor card and the home rocket show a close-up instead of the whole
 team — Santa in the sleigh with Rudolph above (`santaSleighShapes(R, flame, true)`) — so the
-picture is as large as the rockets beside it; the flyby keeps the team in a row. The fire's powers and its thruster
+picture is as large as the rockets beside it; the flyby keeps the team in a row.
+
+In a run the sleigh also acts a little:
+
+- **"HO!"** pops up at Santa whenever an asteroid (or a snowflake) hits the sleigh (`sleighSaysHo`,
+  one extra random for the text id — mirrored on iOS).
+- **A wink**: once the run is 30 s old Santa winks, with a twinkle beside his hat, for 40 frames
+  in every 480 (`sleighWinks`, drawing only).
+- **One reindeer per life** (`SLEIGH_REINDEER` = 5, like the Christmas level's `FREEZE_STAGES`):
+  the team follows the hull — a fifth of it per reindeer — and the ice — one frozen part per
+  reindeer (`sleighTeamLeft`). Each one lost drops out of the sky (`state.fallers`,
+  `syncSleighTeams`), the rear ones first and Rudolph last; they come back if the hull is
+  repaired or the ship thaws. When the hull is destroyed the sleigh falls with Santa in it.
+  This is a picture of the lives, not a rule change: the sleigh survives exactly as many hits
+  as any other ship. The fire's powers and its thruster
 sparks work as on any ship; only the exhaust drawing is replaced. A freezing sleigh's ice lies
 along the team, from the back of the sleigh to Rudolph (`SLEIGH_ICE`).
 

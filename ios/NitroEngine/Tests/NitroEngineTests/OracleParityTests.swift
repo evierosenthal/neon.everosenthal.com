@@ -112,6 +112,8 @@ final class OracleParityTests: XCTestCase {
         var shatters: Int
         var shattered: Bool
         var shards: [Shard]
+        struct Faller: Decodable { var x, y: Double; var kind: Int }
+        var fallers: [Faller]
     }
 
     /// Press/release the keys for a steering vector. Solo/CPU: arrows; local
@@ -309,6 +311,15 @@ final class OracleParityTests: XCTestCase {
             for (i, (a, b)) in zip(o.shards, m.shards).enumerated()
             where abs(a.x - b.x) > 0.1 || abs(a.y - b.y) > 0.1 || a.delay != b.delay || a.sides != b.sides {
                 fail("ice chunk \(i) js (\(a.x), \(a.y), delay \(a.delay), \(a.sides) sides) swift (\(b.x), \(b.y), delay \(b.delay), \(b.sides) sides)")
+                break
+            }
+        }
+        if o.fallers.count != m.fallers.count {
+            fail("sleigh faller count js \(o.fallers.count) swift \(m.fallers.count)")
+        } else {
+            for (i, (a, b)) in zip(o.fallers, m.fallers).enumerated()
+            where abs(a.x - b.x) > 0.1 || abs(a.y - b.y) > 0.1 || a.kind != b.kind {
+                fail("sleigh faller \(i) js (\(a.x), \(a.y), kind \(a.kind)) swift (\(b.x), \(b.y), kind \(b.kind))")
                 break
             }
         }
@@ -734,6 +745,7 @@ final class OracleParityTests: XCTestCase {
             c.holiday = .xmas
             c.snowflakeSpawnFrame = 120
             c.snowflakeAimAtShip = true
+            c.skin = GearCatalog.skin(id: "santa") // each freeze also takes the "HO!" text's random
         })
         let delegate = try XCTUnwrap(delegateRef.delegate)
         XCTAssertEqual(delegate.questEvents, ["start:1:xmas"])

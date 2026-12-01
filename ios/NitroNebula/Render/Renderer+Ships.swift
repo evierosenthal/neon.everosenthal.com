@@ -27,6 +27,10 @@ extension Renderer {
         var sleigh = false
         /// The fire the sleigh's reindeer are dressed in (sleigh only).
         var sleighFlame: Flame? = nil
+        /// Santa is winking this frame (sleigh only; SleighArt.winks).
+        var wink = false
+        /// Reindeer still pulling it (sleigh only; SleighArt.teamLeft).
+        var team = SleighArt.reindeerCount
     }
 
     static let defaultHullStops: [CSSColor] = ["#94a3b8", "#f1f5f9", "#e2e8f0", "#64748b"]
@@ -62,7 +66,9 @@ extension Renderer {
                         hullStops: hullStops, winStops: winStops,
                         skinId: skin?.id ?? "stock:\(p.color.css)", animated: skin?.animated ?? false,
                         sleigh: sleigh,
-                        sleighFlame: sleigh ? (p.id == .player1 ? f.config.flame : f.config.flame2) : nil)
+                        sleighFlame: sleigh ? (p.id == .player1 ? f.config.flame : f.config.flame2) : nil,
+                        wink: sleigh && SleighArt.winks(frame: f.state.frame),
+                        team: SleighArt.teamLeft(health: f.state.health, frozen: p.frozen))
     }
 
     private func fillPart(_ path: CGPath, with fill: ShipFill, shadow: (blur: CGFloat, color: RGBA)?, _ ctx: CGContext) {
@@ -82,7 +88,7 @@ extension Renderer {
     func drawShipHull(_ p: Player, look: ShipLook, _ ctx: CGContext) {
         let R = CGFloat(p.radius)
         if look.sleigh {
-            drawSantaSleigh(R, flame: look.sleighFlame, ctx)
+            drawSantaSleigh(R, flame: look.sleighFlame, wink: look.wink, team: look.team, ctx)
             return
         }
         let white85 = RGBA(r: 1, g: 1, b: 1, a: 0.85)
@@ -357,7 +363,7 @@ extension Renderer {
             if Renderer.useSpriteCache {
                 let R = CGFloat(p.radius)
                 // (the sleigh's picture also depends on the fire its reindeer wear)
-                let key = "ship:\(p.id.rawValue):\(look.skinId):\(look.sleighFlame?.id ?? ""):\(p.radius)"
+                let key = "ship:\(p.id.rawValue):\(look.skinId):\(look.sleighFlame?.id ?? ""):\(look.wink):\(look.team):\(p.radius)"
                 let variant = look.animated ? f.tickCount / 2 : 0
                 // the reindeer reach much further than the rocket's nose
                 let reach = look.sleigh ? Renderer.sleighReach : 1.6

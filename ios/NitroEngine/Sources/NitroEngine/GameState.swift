@@ -47,6 +47,8 @@ public struct GameState: Hashable, Codable, Sendable {
     public var shattered = false
     /// Its ice chunks, see createIceShard().
     public var shards: [IceShard] = []
+    /// Santa Sleigh: reindeer (and sleigh) dropping out of the sky.
+    public var fallers: [SleighFaller] = []
     /// The active quest, see startQuest() in Quest.swift.
     public var quest: QuestState? = nil
 

@@ -218,13 +218,19 @@ section('frozen solid: five snowflake hits and the ship crumbles');
   var game = newGame({
     onQuestEvent: function (kind, level, quest) { events.push(kind + ':' + level + ':' + quest); }
   });
-  game.start({ initialDifficulty: 0.62, holiday: 'xmas', snowflakeSpawnFrame: 120, snowflakeAimAtShip: true });
+  // (flown in the Santa Sleigh, whose pilot says "HO!" at every hit)
+  var hoDraws = 0, hoAt = null;
+  __ctx.fillText = function (text, x, y) { if (text === 'HO!') { hoDraws++; if (!hoAt) hoAt = [x, y]; } return __ctx; };
+  game.start({ initialDifficulty: 0.62, holiday: 'xmas', snowflakeSpawnFrame: 120, snowflakeAimAtShip: true,
+    skin: { id: 'santa', name: 'Santa Sleigh', price: 0, secret: true, quest: 'xmas', shape: 'sleigh', accent: '#ef4444' } });
   releaseKeys();
 
   var freezeFrames = [], shatterFrame = -1, gameOverFrame = -1;
   var shardsAtStart = null, shardsLater = null, waitingLater = -1, lastShardCount = -1;
+  var fellKinds = {}, fellOrder = [];
   for (var f = 0; f < 6000; f++) {
     var d = game.getDebugPositions();
+    d.fallers.forEach(function (fl) { if (!fellKinds[fl.kind]) { fellKinds[fl.kind] = true; fellOrder.push(fl.kind); } });
     var p = d.p1;
     var q = d.quest;
     var dx = 0, dy = 0;
@@ -279,8 +285,51 @@ section('frozen solid: five snowflake hits and the ship crumbles');
   check(fell === ICE_SHARDS, 'the chunks crumble away (' + fell + ' moved)');
   check(lastShardCount < ICE_SHARDS, 'chunks melt or fall off screen (' + lastShardCount + ' left at game over)');
   check(events.join(',') === 'start:1:xmas', 'the level neither failed nor was won: ' + events.join(','));
+  delete __ctx.fillText;
+  check(fellOrder.join(',') === '0,1,2,3,4', 'a reindeer drops out of the sky at every hit, Rudolph last, and the frozen sleigh crumbles instead of falling (' + fellOrder.join(',') + ')');
+  check(hoDraws > 0 && hoAt && hoAt[0] !== undefined, 'Santa says "HO!" when a snowflake hits the sleigh (' + hoDraws + ' draws)');
   print('shatter path: frozen on frames ' + freezeFrames.join(', ') + ', game over on frame ' + gameOverFrame + ', score ' + __events.gameOver);
   game.stop();
+})();
+
+(function () {
+  // One reindeer per life: a fifth of the hull, or one frozen part, each
+  var T = NeonNebula.sleighTeamLeft;
+  check([100, 81, 80, 75, 50, 25, 7, 0, -18].map(function (h) { return T(h, 0); }).join(',') === '5,5,4,4,3,2,1,0,0', 'the team follows the hull');
+  check([0, 1, 2, 3, 4, 5].map(function (fr) { return T(100, fr); }).join(',') === '5,4,3,2,1,0', 'the team follows the ice');
+  check(T(50, 1) === 3 && T(100, 4) === 1 && T(140, 0) === 5, 'whichever leaves fewer, never more than five');
+  var full = NeonNebula.santaSleighShapes(15, null).length;
+  var counts = [5, 4, 3, 2, 1, 0].map(function (t) { return NeonNebula.santaSleighShapes(15, null, { team: t }).length; });
+  check(counts[0] === full && counts.every(function (c, i) { return i === 0 || c < counts[i - 1]; }), 'fewer reindeer, fewer shapes (' + counts.join(',') + ')');
+  var solos = [0, 1, 2, 3, 4, 5].map(function (k) { return NeonNebula.santaSleighShapes(15, null, { solo: k }).length; });
+  check(solos.every(function (c) { return c > 15 && c < full; }) && solos[5] > solos[4], 'each piece can be drawn alone as it falls (' + solos.join(',') + ')');
+
+  // A hull hit in the nebula: reindeer drop, and when the hull goes so does Santa
+  __rng.seed(3);
+  var game = newGame();
+  game.start({ initialDifficulty: 1.0, skin: { id: 'santa', name: 'Santa Sleigh', price: 0, secret: true, quest: 'xmas', shape: 'sleigh', accent: '#ef4444' } });
+  releaseKeys();
+  var seen = [], sawSleigh = false, over = -1, most = 0;
+  for (var f = 0; f < 20000 && over < 0; f++) {
+    __step(f);
+    var d = game.getDebugPositions();
+    most = Math.max(most, d.fallers.length);
+    d.fallers.forEach(function (fl) { if (seen.indexOf(fl.kind) === -1) seen.push(fl.kind); if (fl.kind === 5) sawSleigh = true; });
+    if (__events.gameOver !== null && __events.gameOver !== undefined) over = f;
+  }
+  check(over > 0 && seen.slice().sort().join(',') === '0,1,2,3,4,5' && seen[seen.length - 1] !== 0 && sawSleigh,
+    'in the nebula the reindeer fall as the hull takes hits, and Santa falls with the last (' + seen.join(',') + ', game over on frame ' + over + ')');
+  game.stop();
+})();
+
+(function () {
+  // Santa's wink: only once the run is 30 s old, and only now and then
+  var winks = 0, first = -1;
+  for (var f = 0; f < 6000; f++) if (NeonNebula.sleighWinks(f)) { winks++; if (first < 0) first = f; }
+  check(first === 1800 && winks === 9 * 40, 'Santa winks from frame 1800, 40 frames in every 480 (' + first + ', ' + winks + ')');
+  var open = JSON.stringify(NeonNebula.santaSleighShapes(15, null)), shut = JSON.stringify(NeonNebula.santaSleighShapes(15, null, { wink: true }));
+  check(open !== shut && NeonNebula.santaSleighShapes(15, null, { wink: true }).filter(function (sh) { return sh.glow; }).length === 7,
+    'the wink closes an eye and adds a glowing twinkle');
 })();
 
 // ---------------------------------------------------------------------------
@@ -380,7 +429,7 @@ section('Santa Sleigh: the reindeer wear the fire, and there is no exhaust');
     check(shapes.length > 150 && bad === 0, name + ': a well-formed shape list (' + shapes.length + ' shapes, ' + bad + ' bad)');
     check(reach > R * 2 && reach < R * 4.2, name + ': the art stays within 4.2 ship radii (' + (reach / R).toFixed(2) + ')');
     // the Tailor card's close-up: Santa, the sleigh and Rudolph, dressed the same, inside the 40 x 64 card
-    var close = NeonNebula.santaSleighShapes(10, fire, true);
+    var close = NeonNebula.santaSleighShapes(10, fire, { card: true });
     var out = 0;
     close.forEach(function (sh) {
       sh.d.forEach(function (o) {

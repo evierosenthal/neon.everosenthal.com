@@ -97,6 +97,7 @@ final class Renderer {
         drawCookies(f, ctx) // secret cookie, quest cookies, the Giant Cookie
         drawShips(f, ctx)
         drawIceShards(f, ctx) // Christmas level: a ship frozen solid, crumbling
+        drawSleighFallers(f, ctx)
         drawFloatingTexts(f, ctx)
         drawEffectsHud(f, ctx, size: size, safeInsets: safeInsets)
         drawTutorial(f, ctx, size: size)

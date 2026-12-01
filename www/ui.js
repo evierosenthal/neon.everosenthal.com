@@ -1985,7 +1985,7 @@
   function santaSleighSvg(flame, wide) {
     var shapes = wide
       ? window.NeonNebula.santaSleighShapes(SLEIGH_WIDE_R, flame || null)
-      : window.NeonNebula.santaSleighShapes(SLEIGH_CARD_R, flame || null, true);
+      : window.NeonNebula.santaSleighShapes(SLEIGH_CARD_R, flame || null, { card: true });
     return '<svg viewBox="0 0 40 64"><g transform="translate(' + (wide ? '19.4 33.6' : '20 32') + ')">' +
       sleighShapesSvg(shapes, 'sleigh' + (++sleighSvgCount)) + '</g></svg>';
   }
