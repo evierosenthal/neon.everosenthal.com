@@ -3,7 +3,7 @@ import XCTest
 
 final class GearCatalogTests: XCTestCase {
     func testCounts() {
-        XCTAssertEqual(GearCatalog.skins.count, 28)
+        XCTAssertEqual(GearCatalog.skins.count, 36)
         XCTAssertEqual(GearCatalog.trails.count, 25)
         XCTAssertEqual(GearCatalog.flames.count, 24)
     }
@@ -22,6 +22,7 @@ final class GearCatalogTests: XCTestCase {
             "cyan", "rose", "emerald", "ice", "candy", "toxic", "gold", "magma", "amethyst", "void", "stealth",
             "lime", "bubblegum", "oceanwave", "grape", "sunset", "cherrybomb", "copper", "cottoncandy",
             "midnightgold", "emeraldroyale", "dragonfire", "aurora", "galaxy",
+            "watermelon", "arcticfox", "tigerstripe", "royalvelvet", "deepsea", "peppermint", "phoenix", "nebulaprism",
             "cookie", "chocochip", "goldencookie", "santa"
         ])
         XCTAssertEqual(GearCatalog.trails.map(\.id), [
@@ -38,7 +39,7 @@ final class GearCatalogTests: XCTestCase {
     }
 
     func testIdsAreUnique() {
-        XCTAssertEqual(Set(GearCatalog.skins.map(\.id)).count, 28)
+        XCTAssertEqual(Set(GearCatalog.skins.map(\.id)).count, 36)
         XCTAssertEqual(Set(GearCatalog.trails.map(\.id)).count, 25)
         XCTAssertEqual(Set(GearCatalog.flames.map(\.id)).count, 24)
     }

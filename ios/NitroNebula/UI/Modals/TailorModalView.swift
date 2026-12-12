@@ -54,6 +54,7 @@ struct GearGrid: View {
             ForEach(Catalog.items(for: tab)) { item in
                 GearCard(item: item, equipped: app.isEquipped(item), owned: app.isOwned(item),
                          devFree: app.isDevFree(item), secretLocked: app.isSecretLocked(item),
+                         shadowed: app.isSecretLocked(item) && !app.isLeadDeveloper,
                          flameId: app.loadout(pilot: app.tailorPilot).flame)
                     .onTapGesture { app.tapGear(item) }
             }
@@ -68,6 +69,10 @@ struct GearCard: View {
     let owned: Bool
     let devFree: Bool
     var secretLocked = false
+    /// A skin still to be unlocked is only a shadow with a padlock — except
+    /// for lead developers, who see what it looks like (styles.css
+    /// .secret-shadow).
+    var shadowed = false
     /// The fire of the pilot being dressed (the Santa Sleigh's reindeer wear it).
     var flameId: String? = nil
 
@@ -75,6 +80,9 @@ struct GearCard: View {
         VStack(spacing: 6) {
             GearPreview(tab: item.tab, id: item.id, flameId: flameId)
                 .frame(width: 48, height: 64)
+                .colorMultiply(shadowed ? .black : .white)
+                .shadow(color: shadowed ? NeonColors.slate500.opacity(0.8) : .clear, radius: 1.5)
+                .opacity(shadowed ? 0.9 : 1)
             Text(item.name)
                 .font(NeonFont.display(11, .bold))
                 .foregroundStyle(NeonColors.slate200)

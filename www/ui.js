@@ -133,6 +133,32 @@
     { id: 'aurora', name: 'Aurora Prism', price: 5000, accent: '#a855f7',
       accentGradient: ['#f472b6', '#a855f7', '#22d3ee'] },
     { id: 'galaxy', name: 'Galaxy Prism', price: 6000, accent: '#22d3ee', animated: true },
+    { id: 'watermelon', name: 'Watermelon', price: 800, accent: '#fb7185',
+      hull: ['#166534', '#bbf7d0', '#4ade80', '#14532d'],
+      window: ['#fff1f2', '#fb7185', '#881337'] },
+    { id: 'arcticfox', name: 'Arctic Fox', price: 1200, accent: '#bae6fd',
+      hull: ['#e0f2fe', '#ffffff', '#f0f9ff', '#7dd3fc'],
+      window: ['#f0f9ff', '#38bdf8', '#0c4a6e'] },
+    { id: 'tigerstripe', name: 'Tiger Stripe', price: 1500, accent: '#f97316',
+      accentGradient: ['#fdba74', '#f97316', '#1c1917'],
+      hull: ['#7c2d12', '#fed7aa', '#fb923c', '#431407'] },
+    { id: 'royalvelvet', name: 'Royal Velvet', price: 2200, accent: '#fbbf24',
+      hull: ['#4c1d95', '#c4b5fd', '#7c3aed', '#2e1065'],
+      window: ['#fefce8', '#fde047', '#713f12'] },
+    { id: 'deepsea', name: 'Deep Sea', price: 2400, accent: '#2dd4bf',
+      accentGradient: ['#5eead4', '#0ea5e9', '#1e3a8a'],
+      hull: ['#0c4a6e', '#7dd3fc', '#0284c7', '#082f49'] },
+    { id: 'peppermint', name: 'Peppermint', price: 2800, accent: '#ef4444',
+      accentGradient: ['#ffffff', '#ef4444', '#ffffff'],
+      hull: ['#fee2e2', '#ffffff', '#fef2f2', '#fca5a5'],
+      window: ['#f0fdf4', '#4ade80', '#14532d'] },
+    { id: 'phoenix', name: 'Phoenix', price: 4200, accent: '#f59e0b',
+      accentGradient: ['#fef08a', '#f59e0b', '#be123c'],
+      hull: ['#7f1d1d', '#fecaca', '#f87171', '#450a0a'],
+      window: ['#fffbeb', '#fbbf24', '#78350f'] },
+    { id: 'nebulaprism', name: 'Nebula Prism', price: 7000, accent: '#818cf8',
+      hull: ['#1e1b4b', '#818cf8', '#4338ca', '#0f0a2e'],
+      window: ['#eef2ff', '#a5b4fc', '#312e81'], animated: true },
     // Secret skins: earned only by finishing the cookie quest — never
     // purchasable and never free for developers. Ids are shared with iOS.
     { id: 'cookie', name: 'Cookie Crumb', price: 0, secret: true, accent: '#d4a373',
@@ -2025,7 +2051,10 @@
       var devFree = !owned && !secretLocked && isDeveloper();
       var card = document.createElement('button');
       card.className = 'skin-card' + (skinNow === skin.id ? ' selected' : (owned || devFree ? '' : ' locked')) +
-        (secretLocked ? ' secret-locked' : '');
+        (secretLocked ? ' secret-locked' : '') +
+        // a skin still to be unlocked is only a shadow with a padlock — except
+        // for lead developers, who see what it looks like
+        (secretLocked && !isLeadDeveloper() ? ' secret-shadow' : '');
       var status;
       if (skinNow === skin.id) status = '<span class="skin-status">IN USE</span>';
       else if (owned) status = '<span class="skin-status">EQUIP</span>';

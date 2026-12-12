@@ -2803,6 +2803,12 @@ html.rotated .panel-settings {
   border-color: rgba(251, 191, 36, 0.35);
 }
 
+/* ... and, until then, only its shadow (lead developers see the colors) */
+.skin-card.secret-shadow > svg {
+  filter: brightness(0) drop-shadow(0 0 1.5px rgba(148, 163, 184, 0.7));
+  opacity: 0.9;
+}
+
 .skin-lock {
   position: absolute;
   top: 0.4rem;
