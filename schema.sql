@@ -11,6 +11,7 @@ CREATE TABLE users (
   apple_sub     VARCHAR(255) NULL UNIQUE,      -- Sign in with Apple user id (iOS app)
   apple_refresh_token VARCHAR(1024) NULL,      -- from the auth-code exchange; used only to revoke on account deletion
   role          ENUM('normal','developer','lead_developer') NOT NULL DEFAULT 'normal',
+  data_reset    INT UNSIGNED NOT NULL DEFAULT 0, -- times the account was wiped; a device clears its saved coins/gear/scores when this goes up
   created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

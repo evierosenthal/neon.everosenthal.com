@@ -10,6 +10,33 @@ extension AppState {
                          ownedFlames: ownedFlames, loadout1: loadout1, loadout2: loadout2)
     }
 
+    /// applyDataReset (ui.js): an account the lead developer wiped
+    /// (users.data_reset) starts over on this device too. When it signs in
+    /// with a higher count than this device last saw for it, everything
+    /// saved here is cleared — coins, owned and equipped gear, the secret
+    /// quest prizes, the daily chest and the local high scores.
+    func applyDataReset(_ user: APIUser?) {
+        guard let user else { return }
+        let count = user.dataReset ?? 0
+        let key = "neon_nebula_data_reset_\(user.id)"
+        let seen = store.string(key).flatMap(JS.parseInt) ?? 0
+        guard count > seen else { return }
+        coins = 0
+        ownedSkins = ["cyan"]
+        ownedTrails = ["classic"]
+        ownedFlames = ["classic"]
+        loadout1 = LoadoutIDs(skin: "cyan", trail: "classic", flame: "classic")
+        loadout2 = LoadoutIDs(skin: "cyan", trail: "classic", flame: "classic")
+        saveWallet()
+        store.remove(LocalStore.Key.cookieQuest)
+        store.remove(LocalStore.Key.xmasQuest)
+        store.remove(LocalStore.Key.dailyClaim)
+        store.remove(LocalStore.Key.lastMission)
+        lastMission = nil
+        store.set(String(count), for: key)
+        for mode in GameMode.allCases { setModeHighScore(mode, 0) }
+    }
+
     // MARK: Daily chest
 
     func isDailyClaimed(now: Date = Date()) -> Bool {

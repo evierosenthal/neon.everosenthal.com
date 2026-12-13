@@ -3,9 +3,8 @@
 --   * no developer role, so nothing in the Tailor is free any more and
 --     unowned gear is taken off at the next login (ui.js enforceOwnedGear);
 --   * its best scores are removed from the leaderboard.
--- Coins and gear live on the device, not in the database, so skins the
--- account already collected stay on that phone or browser until its saved
--- data is cleared there.
+-- Coins and gear live on the device, not in the database: migration 10
+-- makes each device clear them when the account next logs in.
 --
 -- Idempotent: only a 'developer' is changed (never a lead developer), an
 -- account that is already 'normal' — or does not exist — is left alone, and

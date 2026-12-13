@@ -108,7 +108,7 @@ const GAME_MODES = ['easy', 'medium', 'hard', 'super', '2p_easy', '2p_medium', '
 
 // The columns every login path selects; user_payload() and the provider
 // checks in login.php / delete-account.php rely on all of them being present.
-const USER_COLUMNS = 'id, username, email, password_hash, google_sub, apple_sub, role';
+const USER_COLUMNS = 'id, username, email, password_hash, google_sub, apple_sub, role, data_reset';
 
 // SELECT one user row (USER_COLUMNS) by an arbitrary WHERE clause. If the
 // database predates a column the code now selects (SQLSTATE 42S22, e.g.
@@ -240,6 +240,9 @@ function user_payload(array $user): array
         'username' => $user['username'],
         'email' => $user['email'],
         'role' => $role,
+        // How many times the account has been wiped (migration 10): a device
+        // that last saw a lower count clears its saved coins, gear and scores.
+        'dataReset' => (int)($user['data_reset'] ?? 0),
         'provider' => $provider,
         'hasPassword' => $hasPassword,
         'bestScores' => $bests,

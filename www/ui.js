@@ -1841,6 +1841,39 @@
   // (Galaxy Prism, say) survives a reload. Once we know who is logged in,
   // anyone who isn't a developer is dropped back to gear they actually own.
   // (An earned secret skin is in ownedSkins, so it is never stripped here.)
+  // An account that the lead developer wiped (users.data_reset, migration 10)
+  // starts over on this device too: when it logs in with a higher count than
+  // this browser last saw for it, everything saved here is cleared — coins,
+  // owned and equipped gear, the secret quest prizes, the daily chest and
+  // the local high scores. (The storage is the browser's, not the account's,
+  // so this clears it for whoever plays here.)
+  var DATA_RESET_PREFIX = 'neon_nebula_data_reset_'; // + user id
+  function applyDataReset(user) {
+    if (!user) return;
+    var count = user.dataReset || 0;
+    var seen = 0;
+    try {
+      seen = parseInt(localStorage.getItem(DATA_RESET_PREFIX + user.id), 10) || 0;
+    } catch (err) { /* storage unavailable */ }
+    if (count <= seen) return;
+    coins = 0;
+    ownedSkins = ['cyan'];
+    ownedTrails = ['classic'];
+    ownedFlames = ['classic'];
+    selectedSkin = selectedSkin2 = 'cyan';
+    selectedTrail = selectedTrail2 = 'classic';
+    selectedFlame = selectedFlame2 = 'classic';
+    saveWallet();
+    try {
+      localStorage.removeItem(COOKIE_QUEST_KEY);
+      localStorage.removeItem(XMAS_QUEST_KEY);
+      localStorage.removeItem(DAILY_KEY);
+      localStorage.removeItem(LAST_MISSION_KEY);
+      localStorage.setItem(DATA_RESET_PREFIX + user.id, String(count));
+    } catch (err) { /* storage unavailable */ }
+    MODES.forEach(function (mode) { setModeHighScore(mode, 0); });
+  }
+
   function enforceOwnedGear() {
     if (isDeveloper()) return;
     var changed = false;
@@ -2891,6 +2924,7 @@
     var auth = window.NeonAuth;
 
     auth.init(function (authState) {
+      applyDataReset(authState.user); // a wiped account starts over here too
       enforceOwnedGear();
       if (authState.user) {
         refreshInbox();
@@ -2907,6 +2941,7 @@
           localStorage.setItem(HAS_ACCOUNT_KEY, '1');
         } catch (err) { /* storage unavailable */ }
         if (isAuthOpen) isAuthOpen = false; // logged in — the modal's job is done
+        applyDataReset(user); // a wiped account starts over here too
         syncServerBests(user);
         if (gameState === 'NEWHIGH' && pendingScore != null) {
           submitPendingScore();

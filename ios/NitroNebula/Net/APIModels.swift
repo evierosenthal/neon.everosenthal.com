@@ -17,6 +17,9 @@ nonisolated struct APIUser: Codable, Sendable, Hashable {
     var email: String?
     var provider: String?      // 'password' | 'google' | 'apple'
     var hasPassword: Bool?
+    /// How many times the account has been wiped (users.data_reset): a
+    /// device that last saw a lower count clears what it saved.
+    var dataReset: Int?
 }
 
 /// One row of `leaderboard_rows()` (Identifiable by rank, see Model/Session.swift).

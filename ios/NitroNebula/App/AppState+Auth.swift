@@ -22,6 +22,7 @@ extension AppState {
         session.csrf = data.csrf
         session.offline = data.isOffline
         session.googleClientId = data.googleClientId
+        applyDataReset(data.user) // a wiped account starts over here too
         enforceOwnedGear()
         if let user = data.user {
             store.hasAccount = true
@@ -44,6 +45,7 @@ extension AppState {
         store.hasAccount = true
         hasAccount = true
         if modal == .auth { modal = nil }
+        applyDataReset(user) // a wiped account starts over here too
         enforceOwnedGear()
         syncServerBests(user)
         if phase == .newHigh && pendingScore != nil {
