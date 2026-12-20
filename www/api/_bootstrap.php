@@ -94,7 +94,15 @@ function require_post_with_csrf(): void
         json_error('method_not_allowed', 'POST required.', 405);
     }
     $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-    if ($origin !== '' && stripos(APP_BASE_URL, $origin) !== 0 && !preg_match('#^https?://localhost(:\d+)?$#', $origin)) {
+    $allowedOrigins = array_merge([APP_BASE_URL], defined('APP_LEGACY_BASE_URLS') ? APP_LEGACY_BASE_URLS : []);
+    $originAllowed = false;
+    foreach ($allowedOrigins as $allowed) {
+        if (stripos($allowed, $origin) === 0) {
+            $originAllowed = true;
+            break;
+        }
+    }
+    if ($origin !== '' && !$originAllowed && !preg_match('#^https?://localhost(:\d+)?$#', $origin)) {
         json_error('bad_origin', 'Cross-origin request rejected.', 403);
     }
     $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';

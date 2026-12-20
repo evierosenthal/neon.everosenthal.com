@@ -29,7 +29,7 @@ function asset(string $path): string
       <p class="doc-meta">Nitro Nebula · effective 21 September 2026</p>
 
       <p>Nitro Nebula is a space arcade game made by Eve Rosenthal and published at
-        <a href="https://neon.everosenthal.com">neon.everosenthal.com</a> and on the App Store.
+        <a href="https://nitronebula.com">nitronebula.com</a> and on the App Store.
         You can play the whole game without an account. This page explains what we store when
         you do create one, why, and how to delete it.</p>
 

@@ -20,7 +20,14 @@ define('GOOGLE_ALLOWED_CLIENT_IDS', [GOOGLE_CLIENT_ID, GOOGLE_IOS_CLIENT_ID]);
 define('APPLE_BUNDLE_ID', 'com.everosenthal.nitronebula');
 define('APPLE_ALLOWED_AUDIENCES', [APPLE_BUNDLE_ID]);
 
-define('APP_BASE_URL', 'https://neon.everosenthal.com');
+// The site's address. Used for links in emails and as the origin the API
+// accepts browser requests from.
+define('APP_BASE_URL', 'https://nitronebula.com');
+// Earlier addresses that still reach this same site. Browser requests from
+// them are accepted too, so nothing breaks for someone still on an old address.
+// (The iPhone app sends no Origin header and keeps calling
+// https://neon.everosenthal.com/api/, which must keep answering.)
+define('APP_LEGACY_BASE_URLS', ['https://neon.everosenthal.com']);
 
 // These emails are granted the lead_developer role automatically at login.
 define('LEAD_DEVELOPER_EMAILS', ['eve.esther.rosenthal@gmail.com']);
